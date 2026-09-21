@@ -36,7 +36,7 @@ function atsLint(md: string): string[] {
   if (/!\[/.test(md)) problems.push("image found");
   if ((md.match(/^# /gm) ?? []).length !== 1)
     problems.push("expected exactly one H1");
-  for (const h of ["## Summary", "## Skills", "## Experience", "## Projects", "## Education"])
+  for (const h of ["## Summary", "## Skills", "## Experience", "## Education"])
     if (!md.includes(h)) problems.push(`missing heading ${h}`);
   return problems;
 }

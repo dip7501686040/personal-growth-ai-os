@@ -79,7 +79,8 @@ local copy under `resume/`/`applications/` when R2 isn't reachable.
 | `resume/profile.json` | `resume/profile.json` | Standing answers for application forms/outreach (`src/lib/apply/profile.ts`). Copy from `profile.example.json`. |
 | `resume/job-search.json` | `resume/job-search.json` | Morning job-search config (`titles`, `skills`, `targetCountries`, filters). |
 | `resume/media-manifest.json` | `resume/media-manifest.json` | Visual-proof index (`pnpm media upload`). |
-| `resume/Dipankar_Saha_Resume.pdf` | `resume/Dipankar_Saha_Resume.pdf` | Human-authored reference PDF `master.json` mirrors. |
+| `resume/Dipankar_Saha_Resume.pdf` | `resume/Dipankar_Saha_Resume.pdf` | The **default résumé** — generated from `master.json` (backend archetype). Per-archetype copies: `resume/{backend,ai-llm,platform}/Dipankar_Saha_Resume.pdf`. The previous hand-authored PDF is kept in `resume/archive/`. |
+| `resume/out/<archetype>/resume.{md,html,pdf}` | same | Generator output. Experience comes right after Skills; personal projects nest under the Veztraa entry with an "independent, not company-owned" label; standalone projects follow. Every tailored résumé (`/apply-*`, `pnpm resume --jd`) uses this same layout, and the PDF font/spacing auto-fits the largest size that keeps 2 pages. |
 | `applications/<date>/<folder>/…` | `<date>/<folder>/…` | Per-job application bundles — see `src/modules/applications/generate.ts`. |
 
 Sync commands:

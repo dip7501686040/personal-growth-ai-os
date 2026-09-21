@@ -9,6 +9,10 @@ export interface MasterExperience {
   period: string;
   bullets: string[];
   tech: string[];
+  /** Overrides the sub-heading above this entry's nested projects; "" hides it. */
+  projectsLabel?: string;
+  /** Omit this entry's own Tech line (its nested projects carry their own). */
+  hideTech?: boolean;
 }
 
 export interface MasterBullet {
@@ -38,6 +42,11 @@ export interface MasterProject {
   /** a real, live, interactive deployment of the project — distinct from
    *  `docUrl` (a static write-up). Labeled "Live". */
   liveUrl?: string | null;
+  /** Company name of an Experience entry this project was built alongside —
+   *  it renders as a sub-block inside that entry, labeled as an independent
+   *  project (never implying the employer assigned or owns it). Omit for a
+   *  standalone project. */
+  nestUnder?: string;
   oneLiner: string;
   bullets: MasterBullet[];
   /** archetype-flavored bullet set — same underlying facts, different emphasis/order.
