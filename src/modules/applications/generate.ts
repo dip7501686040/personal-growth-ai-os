@@ -26,6 +26,7 @@ import { getProofForJd, type JdProof } from "@/modules/knowledge/jd-proof";
 import { loadMaster, suggestArchetype } from "@/modules/resume/master";
 import {
   buildResumeModel,
+  compactBullet,
   htmlToPdf,
   renderResumePdf,
   toMarkdown,
@@ -262,17 +263,13 @@ export async function proofBundleMd(
     `Every link that's actually in the résumé for this job — click or copy any of them.`,
     ``,
   );
+  // The 1-page format shows exactly one bullet per project (via the same
+  // compactBullet the renderer uses) — so that's the only link that's
+  // actually on the page, not every link the project has ever had.
   const resumeLinks: { title: string; url: string }[] = [];
   for (const p of model.projects) {
-    for (const b of p.bullets) {
-      if (b.link) resumeLinks.push({ title: `${p.name} — ${b.text}`, url: b.link.url });
-    }
-    if (p.repoUrl) {
-      resumeLinks.push({ title: `${p.name} — ${p.repoUrl2 ? "Infra repo" : "GitHub"}`, url: p.repoUrl });
-    }
-    if (p.repoUrl2) resumeLinks.push({ title: `${p.name} — GitOps repo`, url: p.repoUrl2 });
-    if (p.docUrl) resumeLinks.push({ title: `${p.name} — ${p.docLabel ?? "Case study"}`, url: p.docUrl });
-    if (p.liveUrl) resumeLinks.push({ title: `${p.name} — Live`, url: p.liveUrl });
+    const shown = compactBullet(p);
+    if (shown.link) resumeLinks.push({ title: `${p.name} — ${shown.text}`, url: shown.link.url });
   }
   if (resumeLinks.length) {
     for (const l of resumeLinks) L.push(linkLine(l.title, l.url));

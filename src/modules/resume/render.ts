@@ -76,27 +76,6 @@ export interface Link {
   url: string;
 }
 
-/** The Tech-line's link set for a project — case study, then a live
- *  deployment, then code, in that order: what it does, then let a recruiter
- *  actually use it, then how it's built. One or two repo links are labeled
- *  to distinguish them when a project entry merges two repos (e.g. Platform
- *  Infra/GitOps); `docUrl` is an external write-up for a project with no
- *  synced portfolio page to link bullets into (e.g. a Notion case study). */
-function repoLinks(p: {
-  repoUrl: string | null;
-  repoUrl2?: string | null;
-  docUrl?: string | null;
-  docLabel?: string;
-  liveUrl?: string | null;
-}): Link[] {
-  const links: Link[] = [];
-  if (p.docUrl) links.push({ label: p.docLabel ?? "Case study", url: p.docUrl });
-  if (p.liveUrl) links.push({ label: "Live", url: p.liveUrl });
-  if (p.repoUrl) links.push({ label: p.repoUrl2 ? "Infra repo" : "GitHub", url: p.repoUrl });
-  if (p.repoUrl2) links.push({ label: "GitOps repo", url: p.repoUrl2 });
-  return links;
-}
-
 /** Reorder `items` so JD-matched ones come first, order otherwise preserved. */
 function hoist(items: string[], jd: Set<string>): string[] {
   if (jd.size === 0) return items;
@@ -280,8 +259,7 @@ export function buildResumeModel(
 
 // ── Markdown (ATS-clean: single column, standard headings, no tables) ──────
 
-const nestedLabel = () =>
-  `Independent projects, built alongside this role — not company deliverables or company-owned work.`;
+const nestedLabel = () => `Independent projects (not company-owned):`;
 
 /** Projects built alongside an employer render inside that Experience entry;
  *  everything else (or a `nestUnder` naming a company that isn't on the page)
@@ -294,15 +272,25 @@ function splitProjects(m: ResumeModel) {
   };
 }
 
-function pushProjectMd(L: string[], p: ResumeModel["projects"][number], heading: string) {
-  L.push(``);
-  L.push(`${heading} ${p.name}`);
-  L.push(p.oneLiner);
-  for (const b of p.bullets)
-    L.push(`- ${b.text}${b.link ? ` [(${b.link.label})](${b.link.url})` : ""}`);
-  const links = repoLinks(p);
-  const linksMd = links.map((l) => `[${l.label}](${l.url})`).join("  ·  ");
-  L.push(`*Tech: ${p.tech.join(", ")}*${linksMd ? `  ·  ${linksMd}` : ""}`);
+/** One-page format: every project — nested or standalone — is a single
+ *  bullet, name bolded first, using whichever bullet the JD-relevance sort
+ *  put first (falling back to the project's one-liner when there's no JD to
+ *  sort against). Links the bullet's own proof if it has one; if that
+ *  specific bullet isn't linked (e.g. it was added without a synced
+ *  portfolio feature), falls back to the project's own case-study/live/repo
+ *  link rather than showing no proof at all for the one line a recruiter
+ *  actually sees. Exported because `proofBundleMd` cites exactly this as
+ *  "in this résumé" — keep them matched if this changes. */
+export function compactBullet(p: ResumeModel["projects"][number]): { text: string; link: Link | null } {
+  const b = p.bullets[0];
+  const fallback: Link | null = p.docUrl
+    ? { label: p.docLabel ?? "Case study", url: p.docUrl }
+    : p.liveUrl
+      ? { label: "Live", url: p.liveUrl }
+      : p.repoUrl
+        ? { label: p.repoUrl2 ? "Infra repo" : "GitHub", url: p.repoUrl }
+        : null;
+  return { text: b?.text ?? p.oneLiner, link: b?.link ?? fallback };
 }
 
 export function toMarkdown(m: ResumeModel): string {
@@ -333,17 +321,20 @@ export function toMarkdown(m: ResumeModel): string {
     const nested = nestedIn(e.company);
     if (nested.length) {
       const label = e.projectsLabel ?? nestedLabel();
-      if (label) {
-        L.push(``);
-        L.push(`**${label}**`);
+      if (label) L.push(`**${label}**`);
+      for (const p of nested) {
+        const b = compactBullet(p);
+        L.push(`- **${p.name}** — ${b.text}${b.link ? ` [(${b.link.label})](${b.link.url})` : ""}`);
       }
-      for (const p of nested) pushProjectMd(L, p, "####");
     }
   }
   if (standalone.length) {
     L.push(``);
     L.push(`## Projects`);
-    for (const p of standalone) pushProjectMd(L, p, "###");
+    for (const p of standalone) {
+      const b = compactBullet(p);
+      L.push(`- **${p.name}** — ${b.text}${b.link ? ` [(${b.link.label})](${b.link.url})` : ""}`);
+    }
   }
   L.push(``);
   L.push(`## Education`);
@@ -400,24 +391,9 @@ export function toHtml(m: ResumeModel, t = 0.6): string {
   for (const g of m.skills)
     parts.push(`<p><strong>${esc(g.label)}:</strong> ${esc(g.items.join(", "))}</p>`);
   const { nestedIn, standalone } = splitProjects(m);
-  const projectHtml = (pr: ResumeModel["projects"][number], tag: "h3" | "h4") => {
-    parts.push(`<${tag}>${esc(pr.name)}</${tag}>`);
-    parts.push(`<p>${esc(pr.oneLiner)}</p>`);
-    parts.push(
-      `<ul>${pr.bullets
-        .map(
-          (b) =>
-            `<li>${esc(b.text)}${b.link ? `&nbsp;<a href="${esc(b.link.url)}">(${esc(b.link.label)})</a>` : ""}</li>`,
-        )
-        .join("")}</ul>`,
-    );
-    const links = repoLinks(pr);
-    const linksHtml = links
-      .map((l) => `<a href="${esc(l.url)}">${esc(l.label).replace(/ /g, "&nbsp;")}</a>`)
-      .join("  ·  ");
-    parts.push(
-      `<p class="tech">Tech: ${esc(pr.tech.join(", "))}${linksHtml ? `  ·  ${linksHtml}` : ""}</p>`,
-    );
+  const compactProjectLi = (pr: ResumeModel["projects"][number]) => {
+    const b = compactBullet(pr);
+    return `<li><strong>${esc(pr.name)}</strong> — ${esc(b.text)}${b.link ? `&nbsp;<a href="${esc(b.link.url)}">(${esc(b.link.label)})</a>` : ""}</li>`;
   };
   parts.push(`<h2>Experience</h2>`);
   for (const e of m.experience) {
@@ -430,16 +406,12 @@ export function toHtml(m: ResumeModel, t = 0.6): string {
     if (nested.length) {
       const label = e.projectsLabel ?? nestedLabel();
       if (label) parts.push(`<p class="subhead">${esc(label)}</p>`);
-      for (const pr of nested) {
-        parts.push(`<div class="nested">`);
-        projectHtml(pr, "h4");
-        parts.push(`</div>`);
-      }
+      parts.push(`<ul>${nested.map(compactProjectLi).join("")}</ul>`);
     }
   }
   if (standalone.length) {
     parts.push(`<h2>Projects</h2>`);
-    for (const pr of standalone) projectHtml(pr, "h3");
+    parts.push(`<ul>${standalone.map(compactProjectLi).join("")}</ul>`);
   }
   parts.push(`<h2>Education</h2>`);
   for (const ed of m.education)
@@ -453,14 +425,11 @@ export function toHtml(m: ResumeModel, t = 0.6): string {
   h1{font-size:18pt;margin:0 0 1pt}
   h2{font-size:${pt(d.f + 1)};margin:${d.h2};border-bottom:1px solid #ccc;padding-bottom:1pt}
   h3{font-size:${pt(d.f + 0.1)};margin:${d.h3}}
-  h4{font-size:${pt(d.f - 0.2)};margin:${d.h3}}
-  .nested{margin-left:14pt}
-  .subhead{font-weight:600;font-size:${pt(d.f - 0.7)};margin:5pt 0 0;color:#333}
+  .subhead{font-weight:600;font-size:${pt(d.f - 0.7)};margin:2pt 0 0;color:#333}
   p{margin:${d.p} 0}
   ul{margin:${d.ul};padding:0}
   li{margin:${d.li} 0;orphans:1;widows:1}
-  h2,h3,h4,.subhead{break-after:avoid}
-  h3+p,h4+p{break-inside:avoid;break-after:avoid}
+  h2,h3,.subhead{break-after:avoid}
   .tech{break-before:avoid}
   .title{font-weight:600}
   .contact,.meta,.tech{color:#555;font-size:${pt(d.f - 1.2)}}
@@ -520,7 +489,7 @@ export function renderResumePdf(
   m: ResumeModel,
   htmlPath: string,
   pdfPath: string,
-  maxPages = 2,
+  maxPages = 1,
 ): RenderResumePdfResult {
   const render = (t: number) => {
     const html = toHtml(m, t);
@@ -569,26 +538,6 @@ const hyperlink = (label: string, url: string, opts?: { italics?: boolean }) =>
     children: [new TextRun({ text: label, style: "Hyperlink", italics: opts?.italics })],
   });
 
-/** A trailing " · label · label" run of real hyperlinks, e.g. the Tech line's
- *  repo link(s) — same short-label-not-URL treatment as everywhere else. */
-const linkRun = (links: Link[], opts?: { italics?: boolean }) =>
-  links.flatMap((l) => [
-    new TextRun({ text: "  ·  ", italics: opts?.italics }),
-    hyperlink(l.label, l.url, opts),
-  ]);
-
-/** A bullet whose sentence ends with an optional " (proof)" hyperlink —
- *  parens are part of the clickable text, matching the Markdown/HTML render. */
-const bulletWithLink = (text: string, link: Link | null) =>
-  new Paragraph({
-    bullet: { level: 0 },
-    spacing: { after: 40 },
-    children: [
-      new TextRun({ text }),
-      ...(link ? [new TextRun({ text: " " }), hyperlink(`(${link.label})`, link.url)] : []),
-    ],
-  });
-
 /** The header contact line, " | "-separated — plain runs for text-only
  *  segments (location/email/phone), a real ExternalHyperlink for github/
  *  linkedin so they're clickable in the docx, matching the html/pdf render. */
@@ -631,22 +580,17 @@ export async function toDocxBuffer(m: ResumeModel): Promise<Buffer> {
   }
 
   const { nestedIn, standalone } = splitProjects(m);
-  const pushProject = (
-    pr: ResumeModel["projects"][number],
-    level: typeof HeadingLevel.HEADING_3 | typeof HeadingLevel.HEADING_4,
-  ) => {
-    children.push(new Paragraph({ heading: level, text: pr.name }));
-    children.push(p(pr.oneLiner));
-    for (const b of pr.bullets) children.push(bulletWithLink(b.text, b.link));
-    children.push(
-      new Paragraph({
-        spacing: { after: 80 },
-        children: [
-          new TextRun({ text: `Tech: ${pr.tech.join(", ")}`, italics: true }),
-          ...linkRun(repoLinks(pr), { italics: true }),
-        ],
-      }),
-    );
+  const compactProjectPara = (pr: ResumeModel["projects"][number]) => {
+    const b = compactBullet(pr);
+    return new Paragraph({
+      bullet: { level: 0 },
+      spacing: { after: 40 },
+      children: [
+        new TextRun({ text: pr.name, bold: true }),
+        new TextRun({ text: ` — ${b.text}` }),
+        ...(b.link ? [new TextRun({ text: " " }), hyperlink(`(${b.link.label})`, b.link.url)] : []),
+      ],
+    });
   };
 
   children.push(
@@ -666,14 +610,14 @@ export async function toDocxBuffer(m: ResumeModel): Promise<Buffer> {
     if (nested.length) {
       const label = e.projectsLabel ?? nestedLabel();
       if (label) children.push(p(label, { bold: true }));
-      for (const pr of nested) pushProject(pr, HeadingLevel.HEADING_4);
+      for (const pr of nested) children.push(compactProjectPara(pr));
     }
   }
   if (standalone.length) {
     children.push(
       new Paragraph({ heading: HeadingLevel.HEADING_2, text: "Projects" }),
     );
-    for (const pr of standalone) pushProject(pr, HeadingLevel.HEADING_3);
+    for (const pr of standalone) children.push(compactProjectPara(pr));
   }
 
   children.push(
