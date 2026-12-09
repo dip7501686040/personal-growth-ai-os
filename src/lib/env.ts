@@ -56,6 +56,8 @@ const serverEnvSchema = z.object({
   DEMO_EMAIL: z.email().optional(),
   DEMO_PASSWORD: z.string().min(8).optional(),
   DEMO_USER_ID: z.uuid().optional(),
+  // Max paid LLM calls the demo account may make per rolling 24h (default 20).
+  DEMO_LLM_CALLS_PER_DAY: z.coerce.number().int().min(0).optional(),
   // Cloudflare R2 (S3-compatible) — source of truth for the applications/ tree.
   // All optional so the app boots before R2 is configured; the R2 store throws
   // a clear error if used without them.
@@ -93,6 +95,7 @@ const parsed = serverEnvSchema.safeParse({
   DEMO_EMAIL: optional(process.env.DEMO_EMAIL),
   DEMO_PASSWORD: optional(process.env.DEMO_PASSWORD),
   DEMO_USER_ID: optional(process.env.DEMO_USER_ID),
+  DEMO_LLM_CALLS_PER_DAY: optional(process.env.DEMO_LLM_CALLS_PER_DAY),
   R2_ACCOUNT_ID: optional(process.env.R2_ACCOUNT_ID),
   R2_ACCESS_KEY_ID: optional(process.env.R2_ACCESS_KEY_ID),
   R2_SECRET_ACCESS_KEY: optional(process.env.R2_SECRET_ACCESS_KEY),

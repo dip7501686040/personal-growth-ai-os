@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDemoUserId } from "@/lib/demo";
+import { fileResponseHeaders } from "@/lib/http/file-response";
 import { requireUserId } from "@/lib/user";
 import { contentTypeFor, getFile } from "@/modules/files/store";
 
@@ -26,10 +27,10 @@ export async function GET(
   const filename = parts[parts.length - 1];
   const inline = /\.(pdf|html?|png|jpe?g|webp|svg|txt|md|json)$/i.test(filename);
   return new NextResponse(new Uint8Array(body), {
-    headers: {
-      "Content-Type": contentTypeFor(key),
-      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${filename}"`,
-      "Cache-Control": "no-store",
-    },
+    headers: fileResponseHeaders({
+      filename,
+      contentType: contentTypeFor(key),
+      inline,
+    }),
   });
 }

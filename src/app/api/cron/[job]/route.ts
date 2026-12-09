@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { warmupDb } from "@/lib/db";
 import { recordCronFinish, recordCronStart } from "@/lib/cron-runs";
@@ -13,6 +14,14 @@ import { drainContextEvents } from "@/modules/ingestion/refresh";
 import { resetDemoData } from "@/modules/demo/reset";
 
 export const maxDuration = 60;
+
+/** Constant-time compare so the secret can't be recovered by timing. */
+function isValidCronAuth(header: string | null, secret: string | undefined): boolean {
+  if (!secret || !header) return false;
+  const a = Buffer.from(header);
+  const b = Buffer.from(`Bearer ${secret}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * job name → handler.
@@ -118,8 +127,7 @@ export async function GET(
 ) {
   const { job } = await params;
 
-  const auth = req.headers.get("authorization");
-  if (!env.CRON_SECRET || auth !== `Bearer ${env.CRON_SECRET}`) {
+  if (!isValidCronAuth(req.headers.get("authorization"), env.CRON_SECRET)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -5,6 +5,7 @@ import { agentEvents, agentModelConfig, agentRuns } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { AnthropicProvider } from "./anthropic";
 import { cacheKey, getCached, putCached } from "./cache";
+import { demoBudgetExhausted, reserveDemoLlmCall } from "./demo-budget";
 import { GeminiProvider } from "./gemini";
 import { MODEL_LADDER, type ModelChoice } from "./models";
 import { OpenAIProvider } from "./openai";
@@ -90,7 +91,11 @@ export async function resolveModelConfig(
   agent: AgentName,
 ): Promise<ResolvedModel> {
   const ladder = await buildLadder(userId, agent);
+  // Demo account over its spend cap → report exhausted so the agent uses its
+  // deterministic fallback instead of calling a paid model.
+  const demoCapped = await demoBudgetExhausted(userId);
   for (const c of ladder) {
+    if (demoCapped) break;
     if (!hasProviderKey(c.provider)) continue;
     if (await hasHeadroom(userId, c)) {
       return { provider: c.provider, model: c.model, exhausted: false };
@@ -231,6 +236,9 @@ export async function runStructured<T>(
       }
     }
 
+    // Hard enforcement for the demo account (the graceful check above can race,
+    // and the last ladder rung skips hasHeadroom). Throws 429 when spent.
+    const releaseDemo = await reserveDemoLlmCall(args.userId, provider);
     await setRunModel(args.agentRunId, provider, model);
     await logLine(
       args.agentRunId,
@@ -284,6 +292,8 @@ export async function runStructured<T>(
         continue;
       }
       throw err;
+    } finally {
+      releaseDemo();
     }
   }
 

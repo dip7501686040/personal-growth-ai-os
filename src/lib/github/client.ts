@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { GITHUB_REPO_RE } from "./repo-name";
 
 const API = "https://api.github.com";
 
@@ -14,6 +15,13 @@ export interface GitHubCommit {
   sha: string;
   message: string;
   date: string | null;
+}
+
+function repoPath(fullName: string): string {
+  if (!GITHUB_REPO_RE.test(fullName)) {
+    throw new Error(`Invalid GitHub repo "${fullName}" — expected owner/repo.`);
+  }
+  return `/repos/${fullName}`;
 }
 
 async function gh<T>(path: string): Promise<T> {
@@ -74,7 +82,7 @@ export async function getRepo(fullName: string): Promise<GitHubRepo> {
     default_branch: string;
     private: boolean;
     pushed_at: string | null;
-  }>(`/repos/${fullName}`);
+  }>(repoPath(fullName));
   return {
     fullName: r.full_name,
     description: r.description,
@@ -92,7 +100,7 @@ export interface RepoReadme {
 export async function getReadme(fullName: string): Promise<RepoReadme | null> {
   try {
     const r = await gh<{ content: string; encoding: string; sha: string }>(
-      `/repos/${fullName}/readme`,
+      `${repoPath(fullName)}/readme`,
     );
     const text =
       r.encoding === "base64"
@@ -109,9 +117,11 @@ export async function getFile(
   fullName: string,
   path: string,
 ): Promise<string | null> {
+  const segments = path.split("/");
+  if (segments.some((s) => s === "" || s === "." || s === "..")) return null;
   try {
     const r = await gh<{ content?: string; encoding?: string }>(
-      `/repos/${fullName}/contents/${path}`,
+      `${repoPath(fullName)}/contents/${segments.map(encodeURIComponent).join("/")}`,
     );
     if (!r.content || r.encoding !== "base64") return null;
     return Buffer.from(r.content, "base64").toString("utf8");
@@ -137,7 +147,7 @@ export async function getCommitsSince(
         sha: string;
         commit: { message: string; author: { date: string } | null };
       }[]
-    >(`/repos/${fullName}/commits?sha=${branch}&per_page=50&page=${page}`);
+    >(`${repoPath(fullName)}/commits?sha=${encodeURIComponent(branch)}&per_page=50&page=${page}`);
     if (rows.length === 0) break;
     for (const r of rows) {
       if (sinceSha && r.sha === sinceSha) return out;

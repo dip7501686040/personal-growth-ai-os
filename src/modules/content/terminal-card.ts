@@ -6,7 +6,7 @@
  *
  * Server / script only.
  */
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { findChrome } from "@/lib/chrome";
 
@@ -80,9 +80,16 @@ export function renderTerminalCardPng(input: TerminalCardInput, pngPath: string)
   const htmlPath = pngPath.replace(/\.png$/i, ".tmp.html");
   writeFileSync(htmlPath, terminalHtml(input));
   try {
-    execSync(
-      `"${chrome}" --headless --disable-gpu --hide-scrollbars ` +
-        `--window-size=1060,760 --screenshot="${pngPath}" "file://${htmlPath}"`,
+    execFileSync(
+      chrome,
+      [
+        "--headless",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        "--window-size=1060,760",
+        `--screenshot=${pngPath}`,
+        `file://${htmlPath}`,
+      ],
       { stdio: "ignore", timeout: 30_000 },
     );
     return true;
@@ -95,7 +102,10 @@ export function renderTerminalCardPng(input: TerminalCardInput, pngPath: string)
   }
 }
 
-/** Run a real command, capture its output, and render the card in one go. */
+/** Run a real command, capture its output, and render the card in one go.
+ *  `input.command` is deliberately executed through a shell (the user types a
+ *  real shell command to screenshot) — CLI-only (scripts/content.ts), never
+ *  reachable from the web app, so it must never be fed untrusted input. */
 export function runAndRenderTerminalCard(
   input: { title: string; command: string; cwd?: string },
   pngPath: string,

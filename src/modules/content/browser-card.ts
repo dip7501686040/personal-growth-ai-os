@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { findChrome } from "@/lib/chrome";
 
@@ -53,9 +53,16 @@ export function renderBrowserCardPng(input: BrowserCardInput, pngPath: string): 
   const htmlPath = pngPath.replace(/\.png$/i, ".tmp.html");
   writeFileSync(htmlPath, browserHtml(input));
   try {
-    execSync(
-      `"${chrome}" --headless --disable-gpu --hide-scrollbars ` +
-        `--window-size=1240,1000 --screenshot="${pngPath}" "file://${htmlPath}"`,
+    execFileSync(
+      chrome,
+      [
+        "--headless",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        "--window-size=1240,1000",
+        `--screenshot=${pngPath}`,
+        `file://${htmlPath}`,
+      ],
       { stdio: "ignore", timeout: 30_000 },
     );
     return true;

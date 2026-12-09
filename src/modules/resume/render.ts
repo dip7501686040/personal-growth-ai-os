@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { findChrome } from "@/lib/chrome";
 import {
@@ -448,9 +448,15 @@ export function toHtml(m: ResumeModel, t = 0.6): string {
 export function htmlToPdf(htmlPath: string, pdfPath: string): boolean {
   const chrome = findChrome();
   if (!chrome) return false;
-  execSync(
-    `"${chrome}" --headless --disable-gpu --no-pdf-header-footer ` +
-      `--print-to-pdf="${pdfPath}" "file://${htmlPath}"`,
+  execFileSync(
+    chrome,
+    [
+      "--headless",
+      "--disable-gpu",
+      "--no-pdf-header-footer",
+      `--print-to-pdf=${pdfPath}`,
+      `file://${htmlPath}`,
+    ],
     { stdio: "ignore", timeout: 60_000 },
   );
   return true;

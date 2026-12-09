@@ -26,6 +26,7 @@ import {
 } from "@/modules/ingestion/queue";
 import { resyncKnowledge } from "@/modules/knowledge/resync";
 import { relinkDocument } from "@/modules/knowledge/mapping";
+import { GITHUB_REPO_RE } from "@/lib/github/repo-name";
 import { KNOWLEDGE_TARGET_TYPES } from "@/modules/knowledge/target-types";
 
 const QUEUE_STATUSES = ["pending", "running", "failed"];
@@ -48,7 +49,7 @@ export type ActionState =
 const REPO = z
   .string()
   .trim()
-  .regex(/^[\w.-]+\/[\w.-]+$/, "Use the owner/repo form.");
+  .regex(GITHUB_REPO_RE, "Use the owner/repo form.");
 
 const NOT_IN_DEMO = "Not available in the demo — this uses real, rate-limited GitHub API quota.";
 
