@@ -33,11 +33,11 @@ async function resolveUserId(): Promise<string> {
   if (explicit) return explicit;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = process.env.SUPABASE_SECRET_KEY;
   const email = (process.env.ALLOWED_EMAILS ?? "").split(",")[0]?.trim();
   if (!url || !serviceKey || !email) {
     throw new Error(
-      "Set OWNER_USER_ID, or NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY + ALLOWED_EMAILS in .env.local.",
+      "Set OWNER_USER_ID, or NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SECRET_KEY + ALLOWED_EMAILS in .env.local.",
     );
   }
 

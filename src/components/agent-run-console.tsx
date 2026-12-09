@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { fmtNum, fmtTime } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AgentConsoleData, ConsoleLine } from "@/modules/agents/runs";
 import type { QuotaSummary } from "@/lib/llm/quota";
 
@@ -176,7 +176,7 @@ export function AgentRunConsole({
 
   // realtime: this agent's runs + their events
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = createSupabaseBrowserClient();
     const channel = supabase
       .channel(`run-console-${agent}-${userId}`)
       .on(

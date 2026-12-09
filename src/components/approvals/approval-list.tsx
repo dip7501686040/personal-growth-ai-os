@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useActionToast } from "@/components/use-action-toast";
-import { createClient } from "@/lib/supabase/client";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fmtDateTime } from "@/lib/format";
 import {
   resolveApprovalAction,
@@ -87,7 +87,7 @@ export function ApprovalList({
   // Approvals can be created by an agent or resolved elsewhere; refresh the
   // server data when the table changes rather than hand-merging every field.
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = createSupabaseBrowserClient();
     const channel = supabase
       .channel(`approvals-${userId}`)
       .on(

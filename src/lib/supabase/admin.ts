@@ -10,7 +10,7 @@ import { env } from "@/lib/env";
  * (the demo-reset cron job) as well as one-off scripts.
  */
 export function createAdminClient() {
-  return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+  return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { isDemoUserId } from "@/lib/demo";
-import { createClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { resetDemoData } from "@/modules/demo/reset";
 
 export async function POST(request: Request) {
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   // Capture identity before signing out — the session (and with it,
   // getCurrentUser()) is gone right after.
   const user = await getCurrentUser();
-  const supabase = await createClient();
+  const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
 
   if (user && (await isDemoUserId(user.id))) {

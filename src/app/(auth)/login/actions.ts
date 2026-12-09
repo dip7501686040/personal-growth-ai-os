@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { env, isAllowedEmail } from "@/lib/env";
 
 const schema = z.object({ email: z.email("Enter a valid email address.") });
@@ -38,7 +38,7 @@ export async function requestMagicLink(
     return SENT;
   }
 
-  const supabase = await createClient();
+  const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
@@ -74,7 +74,7 @@ export async function signInWithPassword(
   // Single-user app: same generic error whether the email is allowlisted or not.
   if (!isAllowedEmail(parsed.data.email)) return BAD_CREDS;
 
-  const supabase = await createClient();
+  const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
@@ -95,7 +95,7 @@ export async function tryDemoAction(
     return { ok: false, message: "The demo account isn't configured yet." };
   }
 
-  const supabase = await createClient();
+  const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: env.DEMO_EMAIL,
     password: env.DEMO_PASSWORD,

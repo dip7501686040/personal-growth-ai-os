@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fmtHm } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +35,7 @@ export function AgentTimeline({
   const runAgentMap = useRef(new Map(Object.entries(initialRunAgentMap)));
 
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = createSupabaseBrowserClient();
     const channel = supabase
       .channel(`agent-timeline-${userId}`)
       .on(

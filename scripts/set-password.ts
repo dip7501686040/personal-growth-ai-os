@@ -10,13 +10,13 @@ import { createClient } from "@supabase/supabase-js";
 
 async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = process.env.SUPABASE_SECRET_KEY;
   const password = process.env.NEW_PASSWORD || process.argv[2];
   const ownerId = process.env.OWNER_USER_ID;
   const ownerEmail = (process.env.ALLOWED_EMAILS ?? "").split(",")[0]?.trim();
 
   if (!url || !serviceKey) {
-    throw new Error("NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set.");
+    throw new Error("NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SECRET_KEY not set.");
   }
   if (!password || password.length < 8) {
     throw new Error(
