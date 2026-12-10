@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/user";
-import { getOpportunity } from "@/modules/business/service";
-import { getProofOfWorkByNames } from "@/modules/knowledge/entity-skill-links";
+import { getOpportunity } from "@/domain/business/service";
+import { getProofOfWorkByNames } from "@/domain/knowledge/entity-skill-links";
 import { OpportunityForm } from "@/components/business/opportunity-form";
 import { ProofOfWorkCard } from "@/components/knowledge/proof-of-work-card";
 import { deleteOpportunityAction } from "@/app/(app)/business/actions";

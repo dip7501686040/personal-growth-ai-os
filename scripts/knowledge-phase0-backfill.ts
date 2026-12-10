@@ -16,10 +16,10 @@ async function main() {
   );
   const { and, eq, inArray, isNull } = await import("drizzle-orm");
   const { backfillEntityEmbeddings } = await import(
-    "@/modules/knowledge/entities"
+    "@/domain/knowledge/entities"
   );
   const { mapDocument, getSkillDepth, getProjectFeatureDepth } = await import(
-    "@/modules/knowledge/mapping"
+    "@/domain/knowledge/mapping"
   );
 
   const userId = await getOwnerUserId();

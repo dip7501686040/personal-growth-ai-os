@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/user";
-import { getOpportunity } from "@/modules/career/service";
-import { listApprovals } from "@/modules/approvals/service";
-import { getProofOfWorkByNames } from "@/modules/knowledge/entity-skill-links";
+import { getOpportunity } from "@/domain/career/service";
+import { listApprovals } from "@/execution-plane/approvals/service";
+import { getProofOfWorkByNames } from "@/domain/knowledge/entity-skill-links";
 import { MatchReport } from "@/components/career/match-report";
 import { OpportunityActions } from "@/components/career/opportunity-actions";
 import { ProofOfWorkCard } from "@/components/knowledge/proof-of-work-card";

@@ -14,7 +14,7 @@ import {
   updateKnowledgeDocument,
   type KnowledgeDocListItem,
 } from "@/lib/knowledge";
-import { extractionAgent } from "@/modules/agents/extraction-agent";
+import { extractionAgent } from "@/execution-plane/legacy/extraction-agent";
 import {
   combineJobs,
   countPendingJobs,
@@ -23,11 +23,11 @@ import {
   listJobsForSource,
   updateJobPayload,
   type JobListItem,
-} from "@/modules/ingestion/queue";
-import { resyncKnowledge } from "@/modules/knowledge/resync";
-import { relinkDocument } from "@/modules/knowledge/mapping";
-import { GITHUB_REPO_RE } from "@/lib/github/repo-name";
-import { KNOWLEDGE_TARGET_TYPES } from "@/modules/knowledge/target-types";
+} from "@/domain/ingestion/queue";
+import { resyncKnowledge } from "@/domain/knowledge/resync";
+import { relinkDocument } from "@/domain/knowledge/mapping";
+import { GITHUB_REPO_RE } from "@/tool-calling/connectors/github/repo-name";
+import { KNOWLEDGE_TARGET_TYPES } from "@/domain/knowledge/target-types";
 
 const QUEUE_STATUSES = ["pending", "running", "failed"];
 const PAGE_SIZE = 10;
@@ -39,7 +39,7 @@ import {
   runSourceSync,
   setSourceStatus,
   UPLOAD_CATEGORIES,
-} from "@/modules/ingestion/sources";
+} from "@/domain/ingestion/sources";
 
 export type ActionState =
   | { ok: true; message: string }

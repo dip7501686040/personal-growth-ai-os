@@ -5,7 +5,7 @@ import { MockProvider } from "../src/lib/llm/mock.ts";
 import {
   CanonicalKnowledgeSchema,
   isEmptyCanonical,
-} from "../src/modules/ingestion/canonical.ts";
+} from "../src/domain/ingestion/canonical.ts";
 
 const sample = {
   summary:

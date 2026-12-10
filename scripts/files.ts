@@ -9,7 +9,7 @@
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getFile, isR2Configured, listFiles, putFile } from "@/modules/files/store";
+import { getFile, isR2Configured, listFiles, putFile } from "@/domain/files/store";
 
 const LOCAL_ROOT = join(process.cwd(), "resume");
 

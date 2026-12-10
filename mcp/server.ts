@@ -28,12 +28,12 @@ import {
   recordApplication,
   recordTouchpoint,
   setApplicationStatus,
-} from "@/modules/applications/service";
-import { CONTEXT_PURPOSES, getPersonalContext } from "@/modules/context";
-import { getProofForJd } from "@/modules/knowledge/jd-proof";
-import { loadMaster, suggestArchetype } from "@/modules/resume/master";
-import { SKILL_LEVELS } from "@/modules/skills/levels";
-import { listSkills } from "@/modules/skills/service";
+} from "@/domain/applications/service";
+import { CONTEXT_PURPOSES, getPersonalContext } from "@/tool-calling/context";
+import { getProofForJd } from "@/domain/knowledge/jd-proof";
+import { loadMaster, suggestArchetype } from "@/domain/resume/master";
+import { SKILL_LEVELS } from "@/domain/skills/levels";
+import { listSkills } from "@/domain/skills/service";
 
 const text = (s: string) => ({ content: [{ type: "text" as const, text: s }] });
 

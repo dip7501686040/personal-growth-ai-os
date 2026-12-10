@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import {
   getAgentStatusBoard,
   getRecentTimeline,
-} from "@/modules/agents/runs";
+} from "@/execution-plane/legacy/runs";
 import { AgentStatusBoard } from "@/components/activity/agent-status-board";
 import { AgentTimeline } from "@/components/activity/agent-timeline";
 import {

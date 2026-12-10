@@ -4,7 +4,7 @@ import {
   deriveLevel,
   planLevelChange,
   type EvidenceLike,
-} from "../src/modules/skills/progression.ts";
+} from "../src/domain/skills/progression.ts";
 
 let n = 0;
 const ev = (o: Partial<EvidenceLike>): EvidenceLike => ({

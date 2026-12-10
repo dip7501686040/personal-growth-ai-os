@@ -14,7 +14,7 @@ import {
   applySyncProposal,
   getSyncState,
   type SyncProposal,
-} from "@/modules/projects/sync";
+} from "@/domain/projects/sync";
 
 async function main() {
   const args = process.argv.slice(2);

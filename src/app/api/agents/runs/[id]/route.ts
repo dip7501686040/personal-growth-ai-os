@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { getRun, getRunEvents, reapStaleRuns } from "@/modules/agents/runs";
+import { getRun, getRunEvents, reapStaleRuns } from "@/execution-plane/legacy/runs";
 import { computeQuota } from "@/lib/llm/quota";
 
 /** Authoritative snapshot of one agent run + its event log (for the run console). */

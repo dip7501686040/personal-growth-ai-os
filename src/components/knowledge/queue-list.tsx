@@ -18,7 +18,7 @@ import {
   loadMoreQueueAction,
   type ActionState,
 } from "@/app/(app)/knowledge/actions";
-import type { JobListItem } from "@/modules/ingestion/queue";
+import type { JobListItem } from "@/domain/ingestion/queue";
 
 const STATUS_VARIANT: Record<
   string,

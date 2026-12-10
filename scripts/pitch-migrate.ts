@@ -11,7 +11,7 @@ import {
   listJobFolders,
   readFolderFile,
   writeFolderFile,
-} from "@/modules/applications/generate";
+} from "@/domain/applications/generate";
 
 function linkedinNote(body: string, max = 300): string {
   const clean = body.replace(/\s+/g, " ").trim();

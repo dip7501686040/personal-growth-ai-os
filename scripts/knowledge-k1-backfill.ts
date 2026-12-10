@@ -11,9 +11,9 @@ process.env.DATABASE_URL = process.env.DIRECT_URL;
  */
 async function main() {
   const { getOwnerUserId } = await import("@/lib/owner");
-  const { seedTaxonomy, TAXONOMY } = await import("@/modules/knowledge/taxonomy");
+  const { seedTaxonomy, TAXONOMY } = await import("@/domain/knowledge/taxonomy");
   const { backfillEntityEmbeddings } = await import(
-    "@/modules/knowledge/entities"
+    "@/domain/knowledge/entities"
   );
 
   console.log(`Seeding ${TAXONOMY.length} taxonomy tags + centroids...`);

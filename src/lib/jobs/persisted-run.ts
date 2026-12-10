@@ -4,7 +4,7 @@
  * `/apply-morning`) saves here automatically, and `searchJobsAction` (the
  * page's own "Search jobs" button) does the same. One shared slot, not a
  * history: each run overwrites the last. Same bucket/store as the job
- * application folders (`@/modules/applications/store`) — a fixed key outside
+ * application folders (`@/domain/applications/store`) — a fixed key outside
  * the `<date>/<folder>/` scheme those use.
  *
  * Server-only.
@@ -14,7 +14,7 @@ import {
   getObject,
   isR2Configured,
   putObject,
-} from "@/modules/applications/store";
+} from "@/domain/applications/store";
 import type { JobSearchConfig, JobSearchResult } from "./types";
 
 const KEY = "_job-search/latest.json";

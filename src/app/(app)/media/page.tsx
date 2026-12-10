@@ -1,8 +1,8 @@
 import { isDemoUserId } from "@/lib/demo";
 import { requireUserId } from "@/lib/user";
-import { isCloudinaryConfigured, mediaUrl, videoPosterUrl } from "@/lib/media/cloudinary";
-import { allItems, loadManifestFromR2 } from "@/lib/media/manifest";
-import { getFileText, isR2Configured, listFiles } from "@/modules/files/store";
+import { isCloudinaryConfigured, mediaUrl, videoPosterUrl } from "@/tool-calling/connectors/media/cloudinary";
+import { allItems, loadManifestFromR2 } from "@/tool-calling/connectors/media/manifest";
+import { getFileText, isR2Configured, listFiles } from "@/domain/files/store";
 import { CloudinaryAssets } from "@/components/media/cloudinary-assets";
 import { FilesList } from "@/components/media/files-list";
 import { SocialLinks, type LinkGroup } from "@/components/media/social-links";

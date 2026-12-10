@@ -2,14 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isDemoUserId } from "@/lib/demo";
 import { requireUserId } from "@/lib/user";
-import { listApplications } from "@/modules/applications/service";
+import { listApplications } from "@/domain/applications/service";
 import {
   demoFolderName,
   folderName,
   isDemoFolder,
   listFolderFiles,
   readFolderFile,
-} from "@/modules/applications/generate";
+} from "@/domain/applications/generate";
 import { FolderEditor } from "@/components/applications/folder-editor";
 
 const TEXT = /\.(md|txt|json|html)$/i;

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUserId } from "@/lib/user";
 import { SELECTABLE_MODELS } from "@/lib/llm/models";
-import { choiceKey, setPreferredModel } from "@/modules/settings/service";
+import { choiceKey, setPreferredModel } from "@/domain/settings/service";
 
 export type ActionState =
   | { ok: true; message: string }

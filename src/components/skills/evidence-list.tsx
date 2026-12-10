@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useActionToast } from "@/components/use-action-toast";
-import { LEVEL_LABEL, type SkillLevel } from "@/modules/skills/levels";
+import { LEVEL_LABEL, type SkillLevel } from "@/domain/skills/levels";
 import { fmtDate } from "@/lib/format";
 import {
   decideEvidenceAction,

@@ -16,14 +16,14 @@ import {
   resourceTypeFor,
   uploadMedia,
   videoPosterUrl,
-} from "@/lib/media/cloudinary";
+} from "@/tool-calling/connectors/media/cloudinary";
 import {
   addMediaItem,
   allItems,
   itemsForProject,
   syncManifestToR2,
   type MediaItem,
-} from "@/lib/media/manifest";
+} from "@/tool-calling/connectors/media/manifest";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);

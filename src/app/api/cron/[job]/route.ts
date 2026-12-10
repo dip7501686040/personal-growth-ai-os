@@ -6,12 +6,12 @@ import { getDemoUserId } from "@/lib/demo";
 import { env } from "@/lib/env";
 import { listDocumentsForMapping } from "@/lib/knowledge";
 import { getOwnerUserId } from "@/lib/owner";
-import { chiefOfStaffAgent } from "@/modules/agents/chief-of-staff-agent";
-import { learningAgent } from "@/modules/agents/learning-agent";
-import { backfillEntityEmbeddings, getEntityWatermark } from "@/modules/knowledge/entities";
-import { mapDocument } from "@/modules/knowledge/mapping";
-import { drainContextEvents } from "@/modules/ingestion/refresh";
-import { resetDemoData } from "@/modules/demo/reset";
+import { chiefOfStaffAgent } from "@/execution-plane/legacy/chief-of-staff-agent";
+import { learningAgent } from "@/execution-plane/legacy/learning-agent";
+import { backfillEntityEmbeddings, getEntityWatermark } from "@/domain/knowledge/entities";
+import { mapDocument } from "@/domain/knowledge/mapping";
+import { drainContextEvents } from "@/domain/ingestion/refresh";
+import { resetDemoData } from "@/domain/demo/reset";
 
 export const maxDuration = 60;
 

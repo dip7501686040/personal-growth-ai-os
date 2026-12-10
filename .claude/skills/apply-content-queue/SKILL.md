@@ -24,7 +24,7 @@ Lists `content queue` rows: `<id>  <company> — <role>  <bundleDir>`.
 
 ```ts
 import { getOwnerUserId } from "@/lib/owner";
-import { regenerateProofBundle } from "@/modules/applications/generate";
+import { regenerateProofBundle } from "@/domain/applications/generate";
 const userId = await getOwnerUserId();
 await regenerateProofBundle(userId, "<date>", "<folder>");
 ```

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toGeminiSchema, toOpenAiSchema } from "../src/lib/llm/schema.ts";
-import { ActivityAnalysisSchema } from "../src/modules/agents/activity-analysis-schema.ts";
+import { ActivityAnalysisSchema } from "../src/execution-plane/legacy/activity-analysis-schema.ts";
 import { MockProvider } from "../src/lib/llm/mock.ts";
 
 const sample = {

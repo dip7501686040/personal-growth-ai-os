@@ -1,7 +1,7 @@
 import { requireUserId } from "@/lib/user";
-import { countSuggestedEvidence, listSkills } from "@/modules/skills/service";
-import type { SkillWithCounts } from "@/modules/skills/service";
-import { SKILL_CATEGORIES, SKILL_LEVELS } from "@/modules/skills/levels";
+import { countSuggestedEvidence, listSkills } from "@/domain/skills/service";
+import type { SkillWithCounts } from "@/domain/skills/service";
+import { SKILL_CATEGORIES, SKILL_LEVELS } from "@/domain/skills/levels";
 import { AcceptAllEvidence } from "@/components/skills/accept-all-evidence";
 import { LevelBadge } from "@/components/skills/level-badge";
 import { AddSkillDialog } from "@/components/skills/add-skill-dialog";

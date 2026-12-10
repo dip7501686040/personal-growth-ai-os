@@ -1,7 +1,7 @@
 /**
  * Application-ledger CLI — the write side of /apply-log and /apply-followups,
  * callable without the MCP server. Thin wrapper over
- * src/modules/applications/service.ts.
+ * src/domain/applications/service.ts.
  *
  *   pnpm apply record   --file <bundleDir>/job.json
  *   pnpm apply submit   <id|bundleDir> [--channel portal]
@@ -34,7 +34,7 @@ import {
   recordApplication,
   recordTouchpoint,
   setApplicationStatus,
-} from "@/modules/applications/service";
+} from "@/domain/applications/service";
 
 const argv = process.argv.slice(2);
 const flag = (n: string) => {

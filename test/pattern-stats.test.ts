@@ -4,7 +4,7 @@ import {
   computePatternStats,
   rankWeakPatterns,
   type AttemptForStats,
-} from "../src/modules/learning/pattern-stats.ts";
+} from "../src/domain/learning/pattern-stats.ts";
 
 const PATTERNS = [
   { slug: "bfs", name: "BFS" },

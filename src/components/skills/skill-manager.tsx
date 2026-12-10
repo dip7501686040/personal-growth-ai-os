@@ -22,8 +22,8 @@ import { ExcludeToggle } from "@/components/shared/exclude-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { CATEGORY_LABEL, SKILL_CATEGORIES } from "@/modules/skills/levels";
-import type { SkillWithCounts } from "@/modules/skills/service";
+import { CATEGORY_LABEL, SKILL_CATEGORIES } from "@/domain/skills/levels";
+import type { SkillWithCounts } from "@/domain/skills/service";
 import {
   createChildSkillAction,
   setSkillCategoryAction,
@@ -32,7 +32,7 @@ import {
   updateSkillLabelAction,
   type ActionState,
 } from "@/app/(app)/skills/actions";
-import type { SkillCategory } from "@/modules/skills/levels";
+import type { SkillCategory } from "@/domain/skills/levels";
 import { cn } from "@/lib/utils";
 
 type Node = SkillWithCounts & { children: SkillWithCounts[] };

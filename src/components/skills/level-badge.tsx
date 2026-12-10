@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { LEVEL_BADGE_CLASS, LEVEL_LABEL, type SkillLevel } from "@/modules/skills/levels";
+import { LEVEL_BADGE_CLASS, LEVEL_LABEL, type SkillLevel } from "@/domain/skills/levels";
 
 export function LevelBadge({
   level,

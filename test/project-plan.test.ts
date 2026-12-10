@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toGeminiSchema, toOpenAiSchema } from "../src/lib/llm/schema.ts";
-import { ProjectPlanSchema } from "../src/modules/agents/project-plan-schema.ts";
+import { ProjectPlanSchema } from "../src/execution-plane/legacy/project-plan-schema.ts";
 import { MockProvider } from "../src/lib/llm/mock.ts";
 
 const sample = {

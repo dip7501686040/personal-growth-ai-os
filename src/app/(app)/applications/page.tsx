@@ -1,22 +1,22 @@
 import { isDemoUserId } from "@/lib/demo";
 import { requireUserId } from "@/lib/user";
 import { loadLatestSearchRun } from "@/lib/jobs/persisted-run";
-import { listDrafts, tokenExists } from "@/lib/outreach/gmail";
+import { listDrafts, tokenExists } from "@/tool-calling/connectors/outreach/gmail";
 import {
   applicationsOverview,
   countApplicationsByStatus,
   dedupe,
   listApplications,
   queueCounts,
-} from "@/modules/applications/service";
+} from "@/domain/applications/service";
 import {
   demoFolderName,
   folderName,
   isDemoFolder,
   listDates,
   listJobFolders,
-} from "@/modules/applications/generate";
-import { isR2Configured } from "@/modules/applications/store";
+} from "@/domain/applications/generate";
+import { isR2Configured } from "@/domain/applications/store";
 import { Badge } from "@/components/ui/badge";
 import {
   SelectionBoard,
@@ -116,7 +116,7 @@ export default async function ApplicationsPage() {
   // prefix with no per-user partitioning — real company/role folders live at
   // the bucket root. The demo account only ever sees the reserved
   // "demo-"-prefixed sample folders seeded by resetDemoData(); the real
-  // owner never sees those. See DEMO_FOLDER_PREFIX in modules/applications/generate.ts.
+  // owner never sees those. See DEMO_FOLDER_PREFIX in domain/applications/generate.ts.
   const folderSections: FolderSection[] = (
     await Promise.all(
       dates.map(async (d) => {

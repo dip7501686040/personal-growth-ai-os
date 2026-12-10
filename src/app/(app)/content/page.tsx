@@ -5,10 +5,10 @@ import {
   listContentItems,
   listFeaturesForPicker,
   listPortfolioCards,
-} from "@/modules/content/service";
-import { getAgentConsole, getLatestRun } from "@/modules/agents/runs";
-import { isCloudinaryConfigured, mediaUrl, videoPosterUrl } from "@/lib/media/cloudinary";
-import { allItems, loadManifestFromR2 } from "@/lib/media/manifest";
+} from "@/domain/content/service";
+import { getAgentConsole, getLatestRun } from "@/execution-plane/legacy/runs";
+import { isCloudinaryConfigured, mediaUrl, videoPosterUrl } from "@/tool-calling/connectors/media/cloudinary";
+import { allItems, loadManifestFromR2 } from "@/tool-calling/connectors/media/manifest";
 import { AgentRunConsole } from "@/components/agent-run-console";
 import { NewIdeaDialog } from "@/components/content/new-idea-dialog";
 import { PortfolioCardsSection } from "@/components/content/portfolio-cards-section";

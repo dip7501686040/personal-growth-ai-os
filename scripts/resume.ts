@@ -11,19 +11,19 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { getOwnerUserId } from "@/lib/owner";
-import { getProofForJd } from "@/modules/knowledge/jd-proof";
+import { getProofForJd } from "@/domain/knowledge/jd-proof";
 import {
   ARCHETYPES,
   loadMaster,
   suggestArchetype,
   type ArchetypeKey,
-} from "@/modules/resume/master";
+} from "@/domain/resume/master";
 import {
   buildResumeModel,
   renderResumePdf,
   toMarkdown,
   type JdTailor,
-} from "@/modules/resume/render";
+} from "@/domain/resume/render";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);

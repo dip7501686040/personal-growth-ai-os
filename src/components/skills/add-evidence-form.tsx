@@ -12,7 +12,7 @@ import {
   LEVEL_LABEL,
   SKILL_LEVELS,
   type EvidenceStrength,
-} from "@/modules/skills/levels";
+} from "@/domain/skills/levels";
 import { addEvidenceAction, type ActionState } from "@/app/(app)/skills/actions";
 
 const STRENGTH_LABEL: Record<EvidenceStrength, string> = {

@@ -1,7 +1,7 @@
 import { requireUserId } from "@/lib/user";
 import { hasProviderKey } from "@/lib/llm";
 import { SELECTABLE_MODELS } from "@/lib/llm/models";
-import { choiceKey, getPreferredModel } from "@/modules/settings/service";
+import { choiceKey, getPreferredModel } from "@/domain/settings/service";
 import { ModelPicker, type ModelOption } from "@/components/settings/model-picker";
 import {
   Card,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toGeminiSchema, toOpenAiSchema } from "../src/lib/llm/schema.ts";
-import { BriefingSchema } from "../src/modules/agents/chief-of-staff-schema.ts";
+import { BriefingSchema } from "../src/execution-plane/legacy/chief-of-staff-schema.ts";
 import { MockProvider } from "../src/lib/llm/mock.ts";
 
 const sample = {

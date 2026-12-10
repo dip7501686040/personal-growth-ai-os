@@ -14,9 +14,9 @@ async function main() {
   const { knowledgeDocuments } = await import("@/lib/db/schema");
   const { and, eq, isNull } = await import("drizzle-orm");
   const { backfillEntityEmbeddings } = await import(
-    "@/modules/knowledge/entities"
+    "@/domain/knowledge/entities"
   );
-  const { mapDocument } = await import("@/modules/knowledge/mapping");
+  const { mapDocument } = await import("@/domain/knowledge/mapping");
 
   const userId = await getOwnerUserId();
 

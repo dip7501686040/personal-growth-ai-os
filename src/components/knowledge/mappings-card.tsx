@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
-import { TARGET_TYPE_LABEL, type KnowledgeTargetType } from "@/modules/knowledge/target-types";
+import { TARGET_TYPE_LABEL, type KnowledgeTargetType } from "@/domain/knowledge/target-types";
 import {
   addManualLinkAction,
   decideLinkAction,
@@ -19,7 +19,7 @@ import type {
   DocumentTagRow,
   LinkTargetOption,
   TaxonomyOption,
-} from "@/modules/knowledge/mapping";
+} from "@/domain/knowledge/mapping";
 
 const STATUS_CLASS: Record<DocumentLinkRow["status"], string> = {
   suggested: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",

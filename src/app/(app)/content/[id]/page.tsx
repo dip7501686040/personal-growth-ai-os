@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/user";
-import { getContentItem } from "@/modules/content/service";
-import { listApprovals } from "@/modules/approvals/service";
+import { getContentItem } from "@/domain/content/service";
+import { listApprovals } from "@/execution-plane/approvals/service";
 import { ContentEditor } from "@/components/content/content-editor";
 import { ContentPublishControls } from "@/components/content/content-publish-controls";
 import { deleteContentAction } from "@/app/(app)/content/actions";

@@ -4,10 +4,10 @@ import {
   listDsaProblems,
   listPatterns,
   listRecentAttempts,
-} from "@/modules/learning/service";
-import { rankWeakPatterns } from "@/modules/learning/pattern-stats";
-import { getLatestRun } from "@/modules/agents/runs";
-import type { LearningAgentResult } from "@/modules/agents/learning-agent";
+} from "@/domain/learning/service";
+import { rankWeakPatterns } from "@/domain/learning/pattern-stats";
+import { getLatestRun } from "@/execution-plane/legacy/runs";
+import type { LearningAgentResult } from "@/execution-plane/legacy/learning-agent";
 import { PatternStatsTable } from "@/components/learning/pattern-stats-table";
 import { AddProblemForm } from "@/components/learning/add-problem-form";
 import { LogAttemptForm } from "@/components/learning/log-attempt-form";

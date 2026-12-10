@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUserId } from "@/lib/user";
-import { purgePolymorphicRefs, resyncEntity } from "@/modules/knowledge/resync";
-import { createApproval, listApprovals } from "@/modules/approvals/service";
+import { purgePolymorphicRefs, resyncEntity } from "@/domain/knowledge/resync";
+import { createApproval, listApprovals } from "@/execution-plane/approvals/service";
 import {
   createIdea,
   createPortfolioCard,
@@ -14,7 +14,7 @@ import {
   reuploadPortfolioCardAsset,
   updateContentItem,
   updatePortfolioCard,
-} from "@/modules/content/service";
+} from "@/domain/content/service";
 
 export type ActionState = { ok: boolean; message: string } | null;
 const err = (message: string): ActionState => ({ ok: false, message });

@@ -8,7 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { contentItems } from "@/lib/db/schema";
 import { getOwnerUserId } from "@/lib/owner";
-import { linkEntityToSkills } from "@/modules/knowledge/entity-skill-links";
+import { linkEntityToSkills } from "@/domain/knowledge/entity-skill-links";
 
 async function main() {
   const userId = await getOwnerUserId();

@@ -54,7 +54,10 @@ The Mac is optional: cloud agents work whether or not the collector is online.
 |---|---|
 | `src/app` | Routing, pages, Server Actions, Route Handlers (`/api/activity/ingest`, `/api/agents/[name]/run`, `/api/cron/[job]`), auth callback routes |
 | `src/proxy.ts` | Next 16 proxy (ex-middleware): refresh Supabase session, guard the `(app)` area |
-| `src/modules/*` | Domain logic, framework-agnostic. One folder per domain: `skills`, `learning`, `dsa`, `projects`, `career`, `content`, `business`, `activity`, `agents`, `approvals`, `briefing` |
+| `src/domain/*` | The app's own domain logic, framework-agnostic: `skills`, `learning`, `projects`, `career`, `content`, `business`, `knowledge`, `applications`, ... |
+| `src/control-plane` | Agent setup up to the moment of a run — see `docs/agent-platform.md` |
+| `src/execution-plane` | Running agents: LangGraph graphs, DBOS durable worker, guardrails, HITL (`legacy/` holds the original BaseAgent agents) |
+| `src/tool-calling` | Tools, skills and connectors agents call, plus the personal-context engine |
 | `src/lib/db` | Drizzle client + schema (barrel at `src/lib/db/schema`) |
 | `src/lib/llm` | `LLMProvider` interface, `GeminiProvider`, `OpenAIProvider`, `MockProvider`, response cache, usage recording |
 | `src/lib/tools` | `Tool` interface + registry (MCP-ready; MCP not built) |
@@ -117,7 +120,7 @@ Only `IMPLEMENTED` and `PROVEN` strongly influence the Career Agent.
 activity_analysis | manual | agent_suggestion`), a `strength`, the max level it
 `supports_level`, and a `status` (`suggested | accepted | rejected`).
 
-Deterministic progression rules (`modules/skills`):
+Deterministic progression rules (`domain/skills`):
 
 | Evidence | May justify |
 |---|---|
@@ -143,7 +146,7 @@ portfolio API. A feature is also skipped when its project is.
   require `projects.excluded_at IS NULL`). Enforced in: `matchSkillsAndFeatures`
   + `generateCandidates` (the entity matchers), `getProofOfWork` / `getProofForJd`,
   `context/structured.ts`, `fetchEntities` (so a skipped row is never embedded),
-  `modules/public/service.ts`, and `list_skills` (MCP + `listSkills`).
+  `domain/public/service.ts`, and `list_skills` (MCP + `listSkills`).
 - **Only management UIs see skipped rows** — `listSkills(userId, { includeExcluded: true })`
   on the `/skills` page, and the `/projects` pages. Nothing else passes the flag.
 - On skip, `setSkillExcluded` / `setFeatureExcluded` also delete the row's cached

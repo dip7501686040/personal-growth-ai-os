@@ -17,11 +17,11 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { getOwnerUserId } from "@/lib/owner";
 import { loadProfile } from "@/lib/apply/profile";
-import { friendlyResumeFilename, writeFolderFile } from "@/modules/applications/generate";
+import { friendlyResumeFilename, writeFolderFile } from "@/domain/applications/generate";
 import {
   listOpenApplications,
   recordTouchpoint,
-} from "@/modules/applications/service";
+} from "@/domain/applications/service";
 import { pullRemote } from "./apply-sync";
 import { runFill, type FillReport } from "./form-fill";
 

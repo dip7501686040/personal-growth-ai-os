@@ -81,7 +81,7 @@ export const knowledgeDocumentTags = pgTable(
  * A typed, explainable edge from a knowledge document to whatever gives it a
  * reason to exist. Mirrors `skill_evidence`'s suggested → accepted → rejected
  * review flow — nothing here drives UI/context until accepted, except a small
- * set of auto-accept rules applied at write time (see modules/knowledge/mapping).
+ * set of auto-accept rules applied at write time (see domain/knowledge/mapping).
  */
 export const knowledgeLinks = pgTable(
   "knowledge_links",

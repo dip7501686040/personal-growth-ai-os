@@ -11,7 +11,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { getFileText, isR2Configured } from "@/modules/files/store";
+import { getFileText, isR2Configured } from "@/domain/files/store";
 
 const authEntrySchema = z.object({
   status: z.enum(["citizen", "authorized", "not_authorized"]),

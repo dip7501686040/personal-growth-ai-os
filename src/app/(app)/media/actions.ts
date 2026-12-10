@@ -4,14 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isDemoUserId } from "@/lib/demo";
 import { requireUserId } from "@/lib/user";
-import { destroyAsset, uploadBuffer, type ResourceType } from "@/lib/media/cloudinary";
+import { destroyAsset, uploadBuffer, type ResourceType } from "@/tool-calling/connectors/media/cloudinary";
 import {
   loadManifestFromR2,
   removeMediaItem,
   syncManifestToR2,
   updateMediaItem,
-} from "@/lib/media/manifest";
-import { deleteFile, getFile, putFile } from "@/modules/files/store";
+} from "@/tool-calling/connectors/media/manifest";
+import { deleteFile, getFile, putFile } from "@/domain/files/store";
 
 export type ActionState = { ok: boolean; message: string } | null;
 

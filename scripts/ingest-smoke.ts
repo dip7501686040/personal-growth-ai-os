@@ -44,16 +44,16 @@ async function main() {
   const { warmupDb, db } = await import("../src/lib/db/index.ts");
   const { sql } = await import("drizzle-orm");
   const { enqueueJob, countPendingJobs } = await import(
-    "../src/modules/ingestion/queue.ts"
+    "../src/domain/ingestion/queue.ts"
   );
   const { extractionAgent } = await import(
-    "../src/modules/agents/extraction-agent.ts"
+    "../src/execution-plane/legacy/extraction-agent.ts"
   );
   const { createLearningSession } = await import(
-    "../src/modules/learning/service.ts"
+    "../src/domain/learning/service.ts"
   );
   const { drainContextEvents } = await import(
-    "../src/modules/ingestion/refresh.ts"
+    "../src/domain/ingestion/refresh.ts"
   );
 
   const userId = process.env.OWNER_USER_ID;

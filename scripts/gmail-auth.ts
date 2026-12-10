@@ -16,7 +16,7 @@ import {
   oauthClient,
   openInBrowser,
   saveToken,
-} from "@/lib/outreach/gmail";
+} from "@/tool-calling/connectors/outreach/gmail";
 
 /** A single loopback listener does both the consent callback and the exchange. */
 async function run(): Promise<void> {

@@ -1,12 +1,12 @@
 /**
  * Wipes and reseeds the demo account's data. Run once after
  * `pnpm provision-demo`, or any time by hand — this is also what the hourly
- * cron job and logout hook call under the hood (see src/modules/demo/reset.ts).
+ * cron job and logout hook call under the hood (see src/domain/demo/reset.ts).
  *
  *   pnpm seed-demo
  */
 import { getDemoUserId } from "@/lib/demo";
-import { resetDemoData } from "@/modules/demo/reset";
+import { resetDemoData } from "@/domain/demo/reset";
 
 async function main() {
   const userId = await getDemoUserId();

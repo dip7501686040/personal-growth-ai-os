@@ -59,7 +59,7 @@ and never touches any other folder.
 
 ```ts
 import { getOwnerUserId } from "@/lib/owner";
-import { regenerateResume } from "@/modules/applications/generate";
+import { regenerateResume } from "@/domain/applications/generate";
 const userId = await getOwnerUserId();
 await regenerateResume(userId, "<date>", "<folder>");
 ```
@@ -118,7 +118,7 @@ From the snapshot, for each field:
 file's only generation point; nothing wrote it earlier:
 
 ```ts
-import { ensureWhyFitStub } from "@/modules/applications/generate";
+import { ensureWhyFitStub } from "@/domain/applications/generate";
 await ensureWhyFitStub("<date>", "<folder>");   // no-op if already written
 ```
 
@@ -193,7 +193,7 @@ then write real pitch prose grounded in `proof-bundle.md` (same discipline as
 `why-fit.md` — no filler links):
 
 ```ts
-import { ensureOutreachTargets, ensurePitchStub } from "@/modules/applications/generate";
+import { ensureOutreachTargets, ensurePitchStub } from "@/domain/applications/generate";
 await ensureOutreachTargets("<date>", "<folder>");
 await ensurePitchStub("<date>", "<folder>", "recruiter"); // or "referral"
 ```

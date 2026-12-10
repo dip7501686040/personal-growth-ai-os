@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useActionToast } from "@/components/use-action-toast";
-import { LEVEL_LABEL, SKILL_LEVELS, type SkillLevel } from "@/modules/skills/levels";
+import { LEVEL_LABEL, SKILL_LEVELS, type SkillLevel } from "@/domain/skills/levels";
 import { changeLevelAction, type ActionState } from "@/app/(app)/skills/actions";
 
 export function ChangeLevelForm({

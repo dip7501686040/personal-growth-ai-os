@@ -18,7 +18,7 @@ import {
   isR2Configured,
   listKeys,
   putObject,
-} from "@/modules/applications/store";
+} from "@/domain/applications/store";
 
 export { isR2Configured };
 

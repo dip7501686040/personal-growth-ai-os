@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import type { PatternStat } from "@/modules/learning/pattern-stats";
+import type { PatternStat } from "@/domain/learning/pattern-stats";
 
 export function PatternStatsTable({ stats }: { stats: PatternStat[] }) {
   if (stats.length === 0) {

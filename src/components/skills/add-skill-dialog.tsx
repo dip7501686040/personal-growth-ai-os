@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useActionToast } from "@/components/use-action-toast";
-import { CATEGORY_LABEL, SKILL_CATEGORIES } from "@/modules/skills/levels";
+import { CATEGORY_LABEL, SKILL_CATEGORIES } from "@/domain/skills/levels";
 import { createSkillAction, type ActionState } from "@/app/(app)/skills/actions";
 
 export function AddSkillDialog() {

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUserId } from "@/lib/user";
-import { resolveApproval } from "@/modules/approvals/service";
+import { resolveApproval } from "@/execution-plane/approvals/service";
 
 export type ActionState = { ok: boolean; message: string } | null;
 

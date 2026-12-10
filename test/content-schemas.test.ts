@@ -4,7 +4,7 @@ import { toGeminiSchema, toOpenAiSchema } from "../src/lib/llm/schema.ts";
 import {
   ContentOpportunitiesSchema,
   LinkedInDraftSchema,
-} from "../src/modules/agents/content-schemas.ts";
+} from "../src/execution-plane/legacy/content-schemas.ts";
 import { MockProvider } from "../src/lib/llm/mock.ts";
 
 test("content schemas convert for both providers", () => {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUserId } from "@/lib/user";
-import { listOpportunities } from "@/modules/business/service";
+import { listOpportunities } from "@/domain/business/service";
 import { GenerateForm } from "@/components/business/generate-form";
 import { NewOpportunityDialog } from "@/components/business/new-opportunity-dialog";
 import {

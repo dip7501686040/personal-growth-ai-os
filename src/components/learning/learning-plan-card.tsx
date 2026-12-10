@@ -6,7 +6,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import type { LearningAgentResult } from "@/modules/agents/learning-agent";
+import type { LearningAgentResult } from "@/execution-plane/legacy/learning-agent";
 
 function PlanRow({ label, topic, why }: { label: string; topic: string; why: string }) {
   return (

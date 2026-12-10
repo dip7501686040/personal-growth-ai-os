@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUserId } from "@/lib/user";
-import { bestEffortResync } from "@/modules/knowledge/resync";
+import { bestEffortResync } from "@/domain/knowledge/resync";
 import { slugify } from "@/lib/slug";
 import {
   addFeature,
@@ -18,7 +18,7 @@ import {
   unlinkSkill,
   updateProject,
   type ProjectIdea,
-} from "@/modules/projects/service";
+} from "@/domain/projects/service";
 
 export type ActionState = { ok: boolean; message: string } | null;
 const err = (message: string): ActionState => ({ ok: false, message });

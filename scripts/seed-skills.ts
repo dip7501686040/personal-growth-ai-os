@@ -13,8 +13,8 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { skillEvidence, skills } from "../src/lib/db/schema/index.ts";
 import { slugify } from "../src/lib/slug.ts";
-import { deriveLevel } from "../src/modules/skills/progression.ts";
-import type { SkillCategory } from "../src/modules/skills/levels.ts";
+import { deriveLevel } from "../src/domain/skills/progression.ts";
+import type { SkillCategory } from "../src/domain/skills/levels.ts";
 
 type Seed = { name: string; category: SkillCategory; note?: string };
 

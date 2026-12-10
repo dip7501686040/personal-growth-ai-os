@@ -11,9 +11,9 @@ import {
   saveLatestSearchRun,
 } from "@/lib/jobs/persisted-run";
 import type { JobSearchResult } from "@/lib/jobs/types";
-import { sendDraft } from "@/lib/outreach/gmail";
-import { parseBundleDir, sectionOf } from "@/lib/outreach/parse";
-import { deriveGraphSearchTerms, makeGraphMatcher } from "@/modules/jobs/graph";
+import { sendDraft } from "@/tool-calling/connectors/outreach/gmail";
+import { parseBundleDir, sectionOf } from "@/tool-calling/connectors/outreach/parse";
+import { deriveGraphSearchTerms, makeGraphMatcher } from "@/domain/jobs/graph";
 import {
   deleteJobFolder,
   readFolderFile,
@@ -22,7 +22,7 @@ import {
   regenerateResume,
   scaffoldJobFolder,
   writeFolderFile,
-} from "@/modules/applications/generate";
+} from "@/domain/applications/generate";
 import {
   deleteApplication,
   recordApplication,
@@ -30,7 +30,7 @@ import {
   requestApply,
   requestContentProcessing,
   setApplicationStatus,
-} from "@/modules/applications/service";
+} from "@/domain/applications/service";
 
 export type ActionState = { ok: boolean; message: string } | null;
 

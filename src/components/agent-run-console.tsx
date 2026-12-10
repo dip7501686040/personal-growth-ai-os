@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { fmtNum, fmtTime } from "@/lib/format";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { AgentConsoleData, ConsoleLine } from "@/modules/agents/runs";
+import type { AgentConsoleData, ConsoleLine } from "@/execution-plane/legacy/runs";
 import type { QuotaSummary } from "@/lib/llm/quota";
 
 const WORKING = new Set([

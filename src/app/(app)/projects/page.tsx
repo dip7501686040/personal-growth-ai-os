@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requireUserId } from "@/lib/user";
-import { listProjects } from "@/modules/projects/service";
-import { getAgentConsole, getLatestRun } from "@/modules/agents/runs";
-import type { ProjectAgentResult } from "@/modules/agents/project-agent";
+import { listProjects } from "@/domain/projects/service";
+import { getAgentConsole, getLatestRun } from "@/execution-plane/legacy/runs";
+import type { ProjectAgentResult } from "@/execution-plane/legacy/project-agent";
 import { ProjectAgentPanel } from "@/components/projects/project-agent-panel";
 import { NewProjectDialog } from "@/components/projects/new-project-dialog";
 import { ExcludeToggle } from "@/components/shared/exclude-toggle";

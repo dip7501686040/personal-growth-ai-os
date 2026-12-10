@@ -7,8 +7,8 @@ import {
   EVIDENCE_STRENGTHS,
   SKILL_CATEGORIES,
   SKILL_LEVELS,
-} from "@/modules/skills/levels";
-import { bestEffortResync } from "@/modules/knowledge/resync";
+} from "@/domain/skills/levels";
+import { bestEffortResync } from "@/domain/knowledge/resync";
 import {
   acceptAllSuggestedEvidence,
   addEvidence,
@@ -24,7 +24,7 @@ import {
   updateSkillCategory,
   updateSkillLabel,
   type MergePreview,
-} from "@/modules/skills/service";
+} from "@/domain/skills/service";
 
 export type ActionState = { ok: boolean; message: string } | null;
 

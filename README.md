@@ -81,7 +81,7 @@ local copy under `resume/`/`applications/` when R2 isn't reachable.
 | `resume/media-manifest.json` | `resume/media-manifest.json` | Visual-proof index (`pnpm media upload`). |
 | `resume/Dipankar_Saha_Resume.pdf` | `resume/Dipankar_Saha_Resume.pdf` | The **default résumé** — generated from `master.json` (backend archetype). Per-archetype copies: `resume/{backend,ai-llm,platform}/Dipankar_Saha_Resume.pdf`. The previous hand-authored PDF is kept in `resume/archive/`. |
 | `resume/out/<archetype>/resume.{md,html,pdf}` | same | Generator output. Experience comes right after Skills; personal projects nest under the Veztraa entry with an "independent, not company-owned" label; standalone projects follow. Every tailored résumé (`/apply-*`, `pnpm resume --jd`) uses this same layout, and the PDF font/spacing auto-fits the largest size that keeps 2 pages. |
-| `applications/<date>/<folder>/…` | `<date>/<folder>/…` | Per-job application bundles — see `src/modules/applications/generate.ts`. |
+| `applications/<date>/<folder>/…` | `<date>/<folder>/…` | Per-job application bundles — see `src/domain/applications/generate.ts`. |
 
 Sync commands:
 ```bash
@@ -105,7 +105,10 @@ pnpm apply  push|pull [target]       # local applications/ <-> R2 applications
 src/
   app/            routes, server actions, route handlers, auth callbacks
   proxy.ts        Next 16 proxy: Supabase session refresh + route guard
-  modules/        domain logic (added per phase)
+  control-plane/  agent setup before a run: YAML agent definitions, validation, run creation
+  execution-plane/ everything that runs an agent: LangGraph graphs, DBOS durable worker, guardrails, HITL
+  tool-calling/   what agents call: tools, skills, connectors (github, gmail, r2, media), context
+  domain/         the app's own domain services used by the pages (skills, projects, knowledge, ...)
   lib/
     db/           Drizzle client + schema barrel
     supabase/     server / client / middleware helpers

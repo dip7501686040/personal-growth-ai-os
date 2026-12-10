@@ -4,9 +4,9 @@ import {
   buildSections,
   renderSections,
   type Section,
-} from "../src/modules/context/sections.ts";
-import { PURPOSES } from "../src/modules/context/purposes.ts";
-import type { LearningSlice } from "../src/modules/context/types.ts";
+} from "../src/tool-calling/context/sections.ts";
+import { PURPOSES } from "../src/tool-calling/context/purposes.ts";
+import type { LearningSlice } from "../src/tool-calling/context/types.ts";
 
 const emptyByLevel = {
   interested: [],

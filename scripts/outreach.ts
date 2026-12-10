@@ -25,14 +25,14 @@ import {
   openInBrowser,
   sendDraft,
   tokenExists,
-} from "@/lib/outreach/gmail";
-import { friendlyResumeFilename, writeFolderFile } from "@/modules/applications/generate";
+} from "@/tool-calling/connectors/outreach/gmail";
+import { friendlyResumeFilename, writeFolderFile } from "@/domain/applications/generate";
 import {
   applicationsOverview,
   countApplicationsByStatus,
   listOpenApplications,
   recordTouchpoint,
-} from "@/modules/applications/service";
+} from "@/domain/applications/service";
 import { pullRemote } from "./apply-sync";
 
 function arg(name: string): string | undefined {

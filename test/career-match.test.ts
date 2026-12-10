@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toGeminiSchema, toOpenAiSchema } from "../src/lib/llm/schema.ts";
-import { CareerMatchSchema } from "../src/modules/agents/career-match-schema.ts";
+import { CareerMatchSchema } from "../src/execution-plane/legacy/career-match-schema.ts";
 import { MockProvider } from "../src/lib/llm/mock.ts";
 
 const sample = {

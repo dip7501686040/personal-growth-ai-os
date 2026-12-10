@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUserId } from "@/lib/user";
-import { listOpportunities } from "@/modules/career/service";
+import { listOpportunities } from "@/domain/career/service";
 import { NewOpportunityDialog } from "@/components/career/new-opportunity-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";

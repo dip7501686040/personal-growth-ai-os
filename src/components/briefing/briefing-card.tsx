@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/card";
 import { AgentRunConsole } from "@/components/agent-run-console";
 import type { DailyBriefing } from "@/lib/db/schema";
-import type { AgentConsoleData } from "@/modules/agents/runs";
+import type { AgentConsoleData } from "@/execution-plane/legacy/runs";
 
 const CATEGORY_CLASS: Record<string, string> = {
   review: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",

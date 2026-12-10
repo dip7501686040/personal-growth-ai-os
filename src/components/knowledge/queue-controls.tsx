@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { AgentRunConsole } from "@/components/agent-run-console";
 import { Button } from "@/components/ui/button";
 import { drainNowAction, type ActionState } from "@/app/(app)/knowledge/actions";
-import type { AgentConsoleData } from "@/modules/agents/runs";
+import type { AgentConsoleData } from "@/execution-plane/legacy/runs";
 
 /**
  * Queue processing for the Knowledge page.

@@ -8,7 +8,7 @@ import {
   createOpportunity,
   deleteOpportunity,
   updateOpportunity,
-} from "@/modules/business/service";
+} from "@/domain/business/service";
 
 export type ActionState = { ok: boolean; message: string } | null;
 const err = (message: string): ActionState => ({ ok: false, message });

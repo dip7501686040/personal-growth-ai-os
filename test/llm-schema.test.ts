@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { z } from "zod";
 import { toGeminiSchema, toOpenAiSchema } from "../src/lib/llm/schema.ts";
-import { LearningPlanSchema } from "../src/modules/agents/learning-plan-schema.ts";
+import { LearningPlanSchema } from "../src/execution-plane/legacy/learning-plan-schema.ts";
 import { MockProvider } from "../src/lib/llm/mock.ts";
 
 test("toOpenAiSchema: objects get additionalProperties:false and full required", () => {

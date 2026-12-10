@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/user";
 import { fmtDateTime, fmtNum } from "@/lib/format";
 import { getKnowledgeDocument } from "@/lib/knowledge";
-import { getJobDetail } from "@/modules/ingestion/queue";
-import { getRun } from "@/modules/agents/runs";
+import { getJobDetail } from "@/domain/ingestion/queue";
+import { getRun } from "@/execution-plane/legacy/runs";
 import {
   listAllLinkTargets,
   listAllTaxonomyTags,
   listDocumentLinks,
   listDocumentTags,
-} from "@/modules/knowledge/mapping";
+} from "@/domain/knowledge/mapping";
 import { DocumentEditor } from "@/components/knowledge/document-editor";
 import { MappingsCard } from "@/components/knowledge/mappings-card";
 import { Badge } from "@/components/ui/badge";

@@ -11,8 +11,8 @@ import {
 } from "@/components/ui/card";
 import { AgentRunConsole } from "@/components/agent-run-console";
 import { createFromIdeaAction } from "@/app/(app)/projects/actions";
-import type { ProjectAgentResult } from "@/modules/agents/project-agent";
-import type { AgentConsoleData } from "@/modules/agents/runs";
+import type { ProjectAgentResult } from "@/execution-plane/legacy/project-agent";
+import type { AgentConsoleData } from "@/execution-plane/legacy/runs";
 
 export function ProjectAgentPanel({
   result,

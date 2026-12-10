@@ -14,7 +14,7 @@ import {
   updateSkillLabelAction,
   type ActionState,
 } from "@/app/(app)/skills/actions";
-import { CATEGORY_LABEL, SKILL_CATEGORIES, type SkillCategory } from "@/modules/skills/levels";
+import { CATEGORY_LABEL, SKILL_CATEGORIES, type SkillCategory } from "@/domain/skills/levels";
 
 export function SkillOrganize({
   skillId,

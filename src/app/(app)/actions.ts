@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { isDemoUserId } from "@/lib/demo";
 import { requireUserId } from "@/lib/user";
-import { resetDemoData } from "@/modules/demo/reset";
+import { resetDemoData } from "@/domain/demo/reset";
 
 export type ActionState = { ok: boolean; message: string } | null;
 

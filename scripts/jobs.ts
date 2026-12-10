@@ -13,8 +13,8 @@ import { loadJobSearchConfig, runJobSearch } from "@/lib/jobs/search";
 import { saveLatestSearchRun } from "@/lib/jobs/persisted-run";
 import type { ScoredJob } from "@/lib/jobs/types";
 import { getOwnerUserId } from "@/lib/owner";
-import { deriveGraphSearchTerms, makeGraphMatcher } from "@/modules/jobs/graph";
-import { isR2Configured } from "@/modules/applications/store";
+import { deriveGraphSearchTerms, makeGraphMatcher } from "@/domain/jobs/graph";
+import { isR2Configured } from "@/domain/applications/store";
 
 // Normalizes each source's own wording (Adzuna: "contract"/"permanent";
 // Remotive: "contract"/"freelance"/"full_time"/"part_time"; SerpApi:

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { TARGET_TYPE_LABEL } from "@/modules/knowledge/target-types";
+import { TARGET_TYPE_LABEL } from "@/domain/knowledge/target-types";
 import type { ModuleFacet, SkillFacet } from "@/lib/knowledge";
 
 // career_opportunity / business_opportunity dropped in skill-graph-manager

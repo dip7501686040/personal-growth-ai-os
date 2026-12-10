@@ -9,8 +9,8 @@
  * press F5. Good breakpoints for the Learning flow:
  *
  *   src/app/api/agents/[name]/run/route.ts   HTTP entry (only via "server-side" config)
- *   src/modules/agents/base-agent.ts         run() lifecycle / FSM / abort checks
- *   src/modules/agents/learning-agent.ts     gatherContext / analyze / buildRecommendations
+ *   src/execution-plane/legacy/base-agent.ts         run() lifecycle / FSM / abort checks
+ *   src/execution-plane/legacy/learning-agent.ts     gatherContext / analyze / buildRecommendations
  *   src/lib/llm/index.ts                     runStructured — model ladder + quota skips
  *   src/lib/llm/gemini.ts | openai.ts        the actual provider HTTP call
  *
@@ -58,7 +58,7 @@ async function main() {
   const name = process.argv[2] ?? "learning";
 
   const { warmupDb } = await import("../src/lib/db/index.ts");
-  const { getAgent } = await import("../src/modules/agents/index.ts");
+  const { getAgent } = await import("../src/execution-plane/legacy/index.ts");
 
   const agent = getAgent(name);
   if (!agent) throw new Error(`Unknown agent: ${name}`);

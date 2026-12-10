@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { requireUserId } from "@/lib/user";
 import { db } from "@/lib/db";
 import { skills } from "@/lib/db/schema";
-import { getProject } from "@/modules/projects/service";
+import { getProject } from "@/domain/projects/service";
 import { ProjectDetailsForm } from "@/components/projects/project-details-form";
 import { FeatureManager } from "@/components/projects/feature-manager";
 import { SkillLinker } from "@/components/projects/skill-linker";

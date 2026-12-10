@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/user";
-import { getSkillBySlug, listSkills } from "@/modules/skills/service";
-import { deriveLevel } from "@/modules/skills/progression";
-import { CATEGORY_LABEL, LEVEL_LABEL } from "@/modules/skills/levels";
+import { getSkillBySlug, listSkills } from "@/domain/skills/service";
+import { deriveLevel } from "@/domain/skills/progression";
+import { CATEGORY_LABEL, LEVEL_LABEL } from "@/domain/skills/levels";
 import { LevelBadge } from "@/components/skills/level-badge";
 import { ChangeLevelForm } from "@/components/skills/change-level-form";
 import { AddEvidenceForm } from "@/components/skills/add-evidence-form";

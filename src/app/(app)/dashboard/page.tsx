@@ -7,13 +7,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
-import { listSkills } from "@/modules/skills/service";
-import { listApprovals } from "@/modules/approvals/service";
-import { listProjects } from "@/modules/projects/service";
-import { listContentItems } from "@/modules/content/service";
-import { getLatestBriefing } from "@/modules/briefing/service";
-import { getAgentConsole, getAgentStatusBoard } from "@/modules/agents/runs";
-import { SKILL_LEVELS } from "@/modules/skills/levels";
+import { listSkills } from "@/domain/skills/service";
+import { listApprovals } from "@/execution-plane/approvals/service";
+import { listProjects } from "@/domain/projects/service";
+import { listContentItems } from "@/domain/content/service";
+import { getLatestBriefing } from "@/domain/briefing/service";
+import { getAgentConsole, getAgentStatusBoard } from "@/execution-plane/legacy/runs";
+import { SKILL_LEVELS } from "@/domain/skills/levels";
 import { LevelBadge } from "@/components/skills/level-badge";
 import { BriefingCard } from "@/components/briefing/briefing-card";
 import { AgentStatusBoard } from "@/components/activity/agent-status-board";

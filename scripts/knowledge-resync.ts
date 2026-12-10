@@ -9,7 +9,7 @@
  * `knowledge-map` are unscheduled (skill-graph-manager Phase 1 + 6).
  */
 import { getOwnerUserId } from "@/lib/owner";
-import { resyncKnowledge } from "@/modules/knowledge/resync";
+import { resyncKnowledge } from "@/domain/knowledge/resync";
 
 async function main() {
   const full = process.argv.includes("--all");

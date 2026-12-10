@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getOwnerUserId } from "@/lib/owner";
-import { getPublicContent } from "@/modules/public/service";
+import { getPublicContent } from "@/domain/public/service";
 
 export const revalidate = 300;
 

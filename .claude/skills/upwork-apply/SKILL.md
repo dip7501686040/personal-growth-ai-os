@@ -23,7 +23,7 @@ Platform (Upwork/Fiverr/other), client name, role/title, the full post
 
 ```ts
 import { getOwnerUserId } from "@/lib/owner";
-import { getProofForJd } from "@/modules/knowledge/jd-proof";
+import { getProofForJd } from "@/domain/knowledge/jd-proof";
 const userId = await getOwnerUserId();
 const proof = await getProofForJd(userId, jdText);
 ```
@@ -107,7 +107,7 @@ Scaffold a folder the same way `/apply-single` does for a manually-found job,
 so this lives in the same ledger/follow-up system as every other application:
 
 ```ts
-import { scaffoldManualJobFolder } from "@/modules/applications/generate";
+import { scaffoldManualJobFolder } from "@/domain/applications/generate";
 const { date, folder } = await scaffoldManualJobFolder({
   company: "<client name>",
   role: "<job title>",
@@ -119,7 +119,7 @@ const { date, folder } = await scaffoldManualJobFolder({
 Then write the proposal itself into the folder, and record it in the ledger:
 
 ```ts
-import { writeFolderFile } from "@/modules/applications/generate";
+import { writeFolderFile } from "@/domain/applications/generate";
 await writeFolderFile(date, folder, "proposal.md", "<the proposal text actually sent>");
 ```
 

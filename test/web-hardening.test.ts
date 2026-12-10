@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { safeNextPath } from "../src/lib/auth-redirect.ts";
 import { fileResponseHeaders } from "../src/lib/http/file-response.ts";
-import { GITHUB_REPO_RE } from "../src/lib/github/repo-name.ts";
+import { GITHUB_REPO_RE } from "../src/tool-calling/connectors/github/repo-name.ts";
 
 test("safeNextPath keeps same-app paths", () => {
   assert.equal(safeNextPath("/skills"), "/skills");

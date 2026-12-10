@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { mediaUrl, videoPosterUrl, isCloudinaryConfigured } from "@/lib/media/cloudinary";
-import { allItems, loadManifestFromR2 } from "@/lib/media/manifest";
+import { mediaUrl, videoPosterUrl, isCloudinaryConfigured } from "@/tool-calling/connectors/media/cloudinary";
+import { allItems, loadManifestFromR2 } from "@/tool-calling/connectors/media/manifest";
 
 export const revalidate = 300;
 

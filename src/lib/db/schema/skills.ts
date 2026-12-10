@@ -37,7 +37,7 @@ export const skills = pgTable(
      *  or any link. NULL → fall back to `name`. */
     label: text("label"),
     /** One level of grouping only: a skill with `parentId` set is a child and
-     *  may not itself be a parent (enforced in `modules/skills/service.ts`).
+     *  may not itself be a parent (enforced in `domain/skills/service.ts`).
      *  Children are still independent skills for evidence + matching. */
     parentId: uuid("parent_id").references((): AnyPgColumn => skills.id, {
       onDelete: "set null",

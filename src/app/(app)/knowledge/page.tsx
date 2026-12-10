@@ -14,10 +14,10 @@ import {
   countJobsByStatus,
   countPendingJobs,
   listJobs,
-} from "@/modules/ingestion/queue";
-import { countPendingContextEvents } from "@/modules/ingestion/refresh";
-import { listSources } from "@/modules/ingestion/sources";
-import { getAgentConsole } from "@/modules/agents/runs";
+} from "@/domain/ingestion/queue";
+import { countPendingContextEvents } from "@/domain/ingestion/refresh";
+import { listSources } from "@/domain/ingestion/sources";
+import { getAgentConsole } from "@/execution-plane/legacy/runs";
 import { DocumentFilters } from "@/components/knowledge/document-filters";
 import { DocumentsList } from "@/components/knowledge/documents-list";
 import { KnowledgePanel } from "@/components/knowledge/knowledge-panel";

@@ -18,7 +18,7 @@ import {
  *
  * `targetType` reuses `knowledge_target_type` — always `skill` or
  * `project_feature` in practice, enforced at the app level (see
- * modules/knowledge/entity-skill-links.ts), not by a narrower DB enum.
+ * domain/knowledge/entity-skill-links.ts), not by a narrower DB enum.
  * A fully recomputed cache, not a review queue: no status/rationale — a
  * source's rows are replaced wholesale each time it's relinked.
  */

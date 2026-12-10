@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUserId } from "@/lib/user";
-import { createApproval, listApprovals } from "@/modules/approvals/service";
+import { createApproval, listApprovals } from "@/execution-plane/approvals/service";
 import {
   createOpportunity,
   deleteOpportunity,
   getOpportunity,
   setOpportunityStatus,
-} from "@/modules/career/service";
+} from "@/domain/career/service";
 
 export type ActionState = { ok: boolean; message: string } | null;
 const err = (message: string): ActionState => ({ ok: false, message });

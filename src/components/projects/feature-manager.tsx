@@ -15,7 +15,7 @@ import {
   type ActionState,
 } from "@/app/(app)/projects/actions";
 import { cn } from "@/lib/utils";
-import type { FeatureWithSkills } from "@/modules/projects/service";
+import type { FeatureWithSkills } from "@/domain/projects/service";
 
 function FeatureRow({
   feature,

@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { isDemoUserId } from "@/lib/demo";
 import { fileResponseHeaders } from "@/lib/http/file-response";
 import { requireUserId } from "@/lib/user";
-import { isDemoFolder } from "@/modules/applications/generate";
-import { contentTypeFor, getObject, keyFor } from "@/modules/applications/store";
+import { isDemoFolder } from "@/domain/applications/generate";
+import { contentTypeFor, getObject, keyFor } from "@/domain/applications/store";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const FOLDER = /^[a-z0-9][a-z0-9_-]*$/i;

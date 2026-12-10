@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { warmupDb } from "@/lib/db";
-import { getAgent } from "@/modules/agents";
+import { getAgent } from "@/execution-plane/legacy";
 
 export const maxDuration = 60;
 

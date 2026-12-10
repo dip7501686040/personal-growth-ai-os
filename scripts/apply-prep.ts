@@ -13,15 +13,15 @@
  * applications/<date>/<company>__<role>/{job.json,search-provenance.md} — to
  * the local cache and, when R2 is configured, to the `applications` bucket.
  *
- * All generation logic lives in src/modules/applications/generate.ts so the
+ * All generation logic lives in src/domain/applications/generate.ts so the
  * /applications page can call the same functions.
  */
 import { readFileSync } from "node:fs";
 import { getOwnerUserId } from "@/lib/owner";
 import { loadJobSearchConfig } from "@/lib/jobs/search";
 import type { JobSearchResult } from "@/lib/jobs/types";
-import { scaffoldJobFolder } from "@/modules/applications/generate";
-import { isR2Configured } from "@/modules/applications/store";
+import { scaffoldJobFolder } from "@/domain/applications/generate";
+import { isR2Configured } from "@/domain/applications/store";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);

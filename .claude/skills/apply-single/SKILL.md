@@ -31,7 +31,7 @@ Ask for (or take from what the user already pasted):
 ## 2. Scaffold
 
 ```ts
-import { scaffoldManualJobFolder } from "@/modules/applications/generate";
+import { scaffoldManualJobFolder } from "@/domain/applications/generate";
 const { date, folder } = await scaffoldManualJobFolder({
   company: "<company>",
   role: "<role>",
@@ -57,7 +57,7 @@ a separate step:
 
 ```ts
 import { getOwnerUserId } from "@/lib/owner";
-import { regenerateProofBundle } from "@/modules/applications/generate";
+import { regenerateProofBundle } from "@/domain/applications/generate";
 const userId = await getOwnerUserId();
 await regenerateProofBundle(userId, date, folder);
 ```
@@ -72,7 +72,7 @@ doesn't need that specific feature.
 ## 4. Résumé (and prose, if this application needs it) — now, not later
 
 ```ts
-import { regenerateResume } from "@/modules/applications/generate";
+import { regenerateResume } from "@/domain/applications/generate";
 await regenerateResume(userId, date, folder);
 ```
 
@@ -87,7 +87,7 @@ as `/apply-drive` step 5 — grounded only in `proof-bundle.md`/`resume.md`,
 never invented:
 
 ```ts
-import { ensureWhyFitStub } from "@/modules/applications/generate";
+import { ensureWhyFitStub } from "@/domain/applications/generate";
 await ensureWhyFitStub(date, folder);
 ```
 

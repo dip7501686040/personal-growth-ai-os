@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUserId } from "@/lib/user";
-import { bestEffortResync } from "@/modules/knowledge/resync";
+import { bestEffortResync } from "@/domain/knowledge/resync";
 import {
   createDsaProblem,
   createLearningSession,
   recordAttempt,
-} from "@/modules/learning/service";
+} from "@/domain/learning/service";
 
 export type ActionState = { ok: boolean; message: string } | null;
 const err = (message: string): ActionState => ({ ok: false, message });

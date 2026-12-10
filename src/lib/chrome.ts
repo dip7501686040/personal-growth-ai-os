@@ -1,6 +1,6 @@
 /**
  * Find a locally-installed headless-capable browser. Shared by
- * modules/resume/render.ts (PDF) and modules/content/terminal-card.ts (PNG) —
+ * domain/resume/render.ts (PDF) and domain/content/terminal-card.ts (PNG) —
  * one candidate list, one place to add a path.
  */
 import { existsSync } from "node:fs";

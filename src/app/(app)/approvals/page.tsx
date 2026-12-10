@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
-import { listApprovals } from "@/modules/approvals/service";
-import { getSkillById } from "@/modules/skills/service";
+import { listApprovals } from "@/execution-plane/approvals/service";
+import { getSkillById } from "@/domain/skills/service";
 import { ApprovalList } from "@/components/approvals/approval-list";
 
 export const metadata = { title: "Approval Inbox" };

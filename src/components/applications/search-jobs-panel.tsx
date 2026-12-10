@@ -14,7 +14,7 @@ import type { JobSearchResult, ScoredJob } from "@/lib/jobs/types";
 const PAGE_SIZE = 20;
 
 /** Same `company|role` key `recordApplication` upserts on
- *  (@/modules/applications/service's `dedupe`) — reimplemented here rather
+ *  (@/domain/applications/service's `dedupe`) — reimplemented here rather
  *  than imported since that module pulls in the server-only drizzle client. */
 const dedupeKey = (company: string, role: string) =>
   `${company.trim().toLowerCase()}|${role.trim().toLowerCase().replace(/\s+/g, " ")}`;

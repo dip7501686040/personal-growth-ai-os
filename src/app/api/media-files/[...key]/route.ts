@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isDemoUserId } from "@/lib/demo";
 import { fileResponseHeaders } from "@/lib/http/file-response";
 import { requireUserId } from "@/lib/user";
-import { contentTypeFor, getFile } from "@/modules/files/store";
+import { contentTypeFor, getFile } from "@/domain/files/store";
 
 /** Auth-gated stream of one object from the `my-files` R2 bucket — a single
  *  shared, unpartitioned bucket (real résumé/profile/job-search config), so

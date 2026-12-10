@@ -1,0 +1,39 @@
+# Draft schema — a zod validator in the control plane will be the source of truth.
+# Copy to <agent-id>.yml (no leading underscore) to define a real agent.
+
+id: order_supervisor            # unique, snake_case
+name: Order Supervisor
+version: 1
+role: supervisor                # supervisor | subagent
+menu: business                  # which app menu hosts its run + workflow pages
+
+model:
+  provider: <anthropic|gemini|openai>
+  model: <model id>
+  temperature: 0
+
+graph:
+  subagents: [catalog_agent, payment_agent]   # ids of other agent files; each is its own graph
+
+# Everything an agent may call. Names resolve in src/tool-calling.
+tools: [search_catalog, create_order]
+skills: [refund_policy]
+connectors: [gmail, r2]
+
+# Guardrails are applied by the execution plane exactly as declared here.
+guardrails:
+  input:  [pii_redaction, prompt_injection_check]
+  tool_call:
+    create_order: { max_amount: 500, require_idempotency_key: true }
+  output: [policy_check]
+
+# Human-in-the-loop: the run pauses (status waiting_for_approval) until approved.
+hitl:
+  require_approval_for: [create_order]
+  timeout: 24h                  # becomes step.waitForEvent's timeout (1s – 365d)
+  on_timeout: reject            # reject | escalate — handled in a try/catch around the wait
+
+limits:
+  max_steps: 25                 # keep well under 1,024 — the Workflows Free per-instance step cap
+  max_llm_calls: 10
+  timeout: 10m

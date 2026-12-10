@@ -67,8 +67,8 @@ user names one.
 
 ```ts
 import { getOwnerUserId } from "@/lib/owner";
-import { getProofForJd } from "@/modules/knowledge/jd-proof";
-import { scaffoldManualJobFolder, regenerateResume, regenerateProofBundle } from "@/modules/applications/generate";
+import { getProofForJd } from "@/domain/knowledge/jd-proof";
+import { scaffoldManualJobFolder, regenerateResume, regenerateProofBundle } from "@/domain/applications/generate";
 
 const userId = await getOwnerUserId();
 const { date, folder } = await scaffoldManualJobFolder({
@@ -87,7 +87,7 @@ building anything new; never fabricate a skill with no proof) into the
 folder:
 
 ```ts
-import { writeFolderFile } from "@/modules/applications/generate";
+import { writeFolderFile } from "@/domain/applications/generate";
 await writeFolderFile(date, folder, "proposal.md", proposalText);
 ```
 

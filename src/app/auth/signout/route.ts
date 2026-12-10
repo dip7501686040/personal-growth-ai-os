@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { isDemoUserId } from "@/lib/demo";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { resetDemoData } from "@/modules/demo/reset";
+import { resetDemoData } from "@/domain/demo/reset";
 
 export async function POST(request: Request) {
   const { origin } = new URL(request.url);

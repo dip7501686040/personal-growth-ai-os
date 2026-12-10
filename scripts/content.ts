@@ -27,7 +27,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { getOwnerUserId } from "@/lib/owner";
-import { resourceTypeFor, uploadMedia } from "@/lib/media/cloudinary";
+import { resourceTypeFor, uploadMedia } from "@/tool-calling/connectors/media/cloudinary";
 import {
   createPortfolioCard,
   findCardForFeature,
@@ -36,9 +36,9 @@ import {
   listMissingUiProof,
   listMissingVisualProof,
   type CardKind,
-} from "@/modules/content/service";
-import { renderBrowserCardPng } from "@/modules/content/browser-card";
-import { runAndRenderTerminalCard } from "@/modules/content/terminal-card";
+} from "@/domain/content/service";
+import { renderBrowserCardPng } from "@/domain/content/browser-card";
+import { runAndRenderTerminalCard } from "@/domain/content/terminal-card";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
