@@ -39,6 +39,8 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      // Data cache for `revalidate`/`revalidatePath` (vinext KV adapter, see vite.config.ts).
+      VINEXT_KV_CACHE: bindings.kv(),
       ...hyperdrive,
 
       // core
