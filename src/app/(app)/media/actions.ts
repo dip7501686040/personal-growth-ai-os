@@ -56,8 +56,7 @@ export async function updateCaptionAction(
     .safeParse(input);
   if (!parsed.success) return err(parsed.error.issues[0].message);
   const { projectSlug, featureKey, cloudinaryId, caption } = parsed.data;
-  updateMediaItem(projectSlug, featureKey, cloudinaryId, { caption });
-  await syncManifestToR2();
+  await updateMediaItem(projectSlug, featureKey, cloudinaryId, { caption });
   revalidate();
   return { ok: true, message: "Caption updated." };
 }
@@ -81,7 +80,6 @@ export async function reuploadAssetAction(formData: FormData): Promise<ActionSta
       publicId: cloudinaryId,
       overwrite: true,
     });
-    updateMediaItem(projectSlug, featureKey, cloudinaryId, {});
     const manifest = await loadManifestFromR2();
     const item = manifest.projects[projectSlug]?.[featureKey]?.find(
       (x) => x.cloudinaryId === cloudinaryId,
@@ -119,8 +117,7 @@ export async function deleteAssetAction(
     // still remove from the manifest even if Cloudinary already lost it
     console.error("Cloudinary destroy failed:", e);
   }
-  removeMediaItem(projectSlug, featureKey, cloudinaryId);
-  await syncManifestToR2();
+  await removeMediaItem(projectSlug, featureKey, cloudinaryId);
   revalidate();
   return {
     ok: true,

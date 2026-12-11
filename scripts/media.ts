@@ -21,9 +21,9 @@ import {
   addMediaItem,
   allItems,
   itemsForProject,
-  syncManifestToR2,
   type MediaItem,
 } from "@/tool-calling/connectors/media/manifest";
+import { isR2Configured } from "@/tool-calling/connectors/r2/client";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -80,8 +80,8 @@ async function uploadCmd() {
     duration: up.duration,
     addedAt: new Date().toISOString(),
   };
-  const manifest = addMediaItem(projectSlug, featureKey, item);
-  const mirrored = await syncManifestToR2(manifest);
+  await addMediaItem(projectSlug, featureKey, item);
+  const mirrored = isR2Configured();
 
   console.log(
     `stored ${kind} → ${projectSlug} / ${featureKey}\n` +

@@ -687,7 +687,11 @@ export async function deleteJobFolder(
 ): Promise<{ removed: number }> {
   let removed = 0;
   if (isR2Configured()) removed = await deletePrefix(`${date}/${folder}/`);
-  rmSync(localPath(date, folder), { recursive: true, force: true });
+  try {
+    rmSync(localPath(date, folder), { recursive: true, force: true });
+  } catch {
+    // read-only / virtual filesystem (Workers): R2 was the source of truth anyway
+  }
   return { removed };
 }
 

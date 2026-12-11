@@ -55,6 +55,17 @@ export function saveManifest(m: MediaManifest): void {
   writeFileSync(PATH, JSON.stringify(m, null, 2) + "\n");
 }
 
+/** Persist a mutated manifest: R2 is the source of truth; the local file is a
+ *  convenience cache that may be unwritable (Workers, read-only deploys). */
+async function persistManifest(m: MediaManifest): Promise<void> {
+  try {
+    saveManifest(m);
+  } catch (e) {
+    if (!isR2Configured()) throw e;
+  }
+  await syncManifestToR2(m);
+}
+
 /** Mirror the manifest to R2 so a deployed reader sees new items without a git push. */
 export async function syncManifestToR2(m: MediaManifest = loadManifest()): Promise<boolean> {
   if (!isR2Configured()) return false;
@@ -79,29 +90,29 @@ export async function loadManifestFromR2(): Promise<MediaManifest> {
   return loadManifest();
 }
 
-export function addMediaItem(
+export async function addMediaItem(
   projectSlug: string,
   featureKey: string,
   item: MediaItem,
-): MediaManifest {
-  const m = loadManifest();
+): Promise<MediaManifest> {
+  const m = await loadManifestFromR2();
   m.projects[projectSlug] ??= {};
   m.projects[projectSlug][featureKey] ??= [];
   const list = m.projects[projectSlug][featureKey];
   const at = list.findIndex((x) => x.cloudinaryId === item.cloudinaryId);
   if (at >= 0) list[at] = item;
   else list.push(item);
-  saveManifest(m);
+  await persistManifest(m);
   return m;
 }
 
 /** Remove one item by its Cloudinary public ID (Group M — /media delete). */
-export function removeMediaItem(
+export async function removeMediaItem(
   projectSlug: string,
   featureKey: string,
   cloudinaryId: string,
-): MediaManifest {
-  const m = loadManifest();
+): Promise<MediaManifest> {
+  const m = await loadManifestFromR2();
   const list = m.projects[projectSlug]?.[featureKey];
   if (list) {
     m.projects[projectSlug][featureKey] = list.filter(
@@ -114,22 +125,22 @@ export function removeMediaItem(
       delete m.projects[projectSlug];
     }
   }
-  saveManifest(m);
+  await persistManifest(m);
   return m;
 }
 
 /** Patch one item's editable fields (caption today) without touching the asset. */
-export function updateMediaItem(
+export async function updateMediaItem(
   projectSlug: string,
   featureKey: string,
   cloudinaryId: string,
   patch: Partial<Pick<MediaItem, "caption">>,
-): MediaManifest {
-  const m = loadManifest();
+): Promise<MediaManifest> {
+  const m = await loadManifestFromR2();
   const list = m.projects[projectSlug]?.[featureKey];
   const item = list?.find((x) => x.cloudinaryId === cloudinaryId);
   if (item) Object.assign(item, patch);
-  saveManifest(m);
+  await persistManifest(m);
   return m;
 }
 

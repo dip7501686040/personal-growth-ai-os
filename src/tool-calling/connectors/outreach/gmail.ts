@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { isWorkers } from "@/lib/runtime";
 import { OAuth2Client } from "google-auth-library";
 
 export const GMAIL_SCOPES = [
@@ -70,6 +71,12 @@ export function saveToken(tokens: unknown): void {
 
 /** Authorized client, refreshing (and re-persisting) the access token as needed. */
 export async function authedClient(): Promise<OAuth2Client> {
+  if (isWorkers()) {
+    throw new Error(
+      "Gmail drafts are local-only — the OAuth token lives in ~/.config/pgai on your machine. " +
+        "Use `pnpm outreach` from your computer.",
+    );
+  }
   if (!tokenExists()) {
     throw new Error("Not authorized yet — run `pnpm gmail-auth` once.");
   }

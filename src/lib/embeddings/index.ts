@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { isWorkers } from "@/lib/runtime";
 import { GeminiEmbeddings } from "./gemini";
 import { LocalEmbeddings } from "./local";
 import { EMBEDDING_DIMENSIONS, type EmbeddingProvider } from "./types";
@@ -28,6 +29,12 @@ export function getEmbeddingProvider(): EmbeddingProvider {
     }
     cached = new GeminiEmbeddings(env.GEMINI_API_KEY);
   } else {
+    if (isWorkers()) {
+      throw new Error(
+        "Local embeddings (Transformers.js / ONNX) can't run on Cloudflare Workers — " +
+          "set GEMINI_API_KEY and EMBEDDINGS_PROVIDER=gemini (or auto).",
+      );
+    }
     cached = new LocalEmbeddings();
   }
   return cached;
