@@ -15,6 +15,11 @@ const eslintConfig = defineConfig([
     // Standalone Node package with its own tsconfig / runtime model.
     "collector/**",
     "drizzle/**",
+    // Cloudflare / vinext build output (generated, minified).
+    ".cloudflare/**",
+    ".vinext/**",
+    "dist/**",
+    ".wrangler/**",
   ]),
 ]);
 

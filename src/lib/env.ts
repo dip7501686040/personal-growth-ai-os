@@ -8,15 +8,15 @@ import { z } from "zod";
 
 /**
  * Public base URL of the app, used to build the magic-link redirect.
- * Precedence: explicit APP_URL → Vercel production domain → per-deployment
- * Vercel URL → localhost. Empty strings are treated as unset.
+ * Always set APP_URL explicitly in production (e.g. https://app.example.com);
+ * only local development falls back to localhost, so a missing value in
+ * production fails loudly instead of emailing localhost magic links.
  */
 function resolveAppUrl(): string {
   if (process.env.APP_URL) return process.env.APP_URL;
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("APP_URL is required in production (e.g. https://app.example.com).");
   }
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   return "http://localhost:3000";
 }
 

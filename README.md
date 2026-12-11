@@ -16,7 +16,7 @@ See [`docs/system-design.md`](docs/system-design.md) and
 - Drizzle ORM
 - Zod
 - Gemini + OpenAI behind an `LLMProvider` abstraction (Phase 3+)
-- Vercel Cron (Phase 3+)
+- Cloudflare Workers (vinext) + Cron Triggers — see `worker/` and `cloudflare.config.ts`
 
 ## Local setup
 
@@ -47,9 +47,9 @@ Later phases add `GEMINI_API_KEY`, `OPENAI_API_KEY`, `CRON_SECRET`, `INGEST_TOKE
 
 In the Supabase dashboard → Authentication → URL Configuration:
 
-- **Site URL**: `http://localhost:3000` (and your Vercel URL for production)
+- **Site URL**: `http://localhost:3000` (and your production URL, the same value as `APP_URL`)
 - **Redirect URLs**: add `http://localhost:3000/auth/callback`,
-  `http://localhost:3000/auth/confirm`, and the same two on your Vercel domain.
+  `http://localhost:3000/auth/confirm`, and the same two on your production domain.
 
 The default magic-link email template works as-is (it redirects to
 `/auth/callback` with a `code`). `/auth/confirm` is also provided for the

@@ -26,7 +26,7 @@ function isValidCronAuth(header: string | null, secret: string | undefined): boo
 /**
  * job name → handler.
  *
- * Scheduled (see vercel.json): `daily-learning`, `morning-briefing`,
+ * Scheduled (see worker/cron.ts): `daily-learning`, `morning-briefing`,
  * `demo-reset`.
  *
  * `knowledge-refresh` / `knowledge-map` are kept here but **no longer

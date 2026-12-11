@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { env } from "@/lib/env";
+import { getDbScope } from "./request-scope";
 import * as schema from "./schema";
 
 /**
@@ -13,28 +14,54 @@ import * as schema from "./schema";
  * so switching back to the transaction pooler stays a config-only change.
  * A single client is cached across hot reloads in dev.
  */
+const clientOptions = {
+  prepare: false,
+  max: 1,
+  // A free-tier Supabase project pauses after inactivity; without this the
+  // singleton keeps a dead socket and every later query hangs behind it.
+  // Recycle idle/old connections so the next query dials a fresh one.
+  idle_timeout: 20,
+  max_lifetime: 60 * 20,
+  connect_timeout: 15,
+} as const;
+
 const globalForDb = globalThis as unknown as {
   __pgClient?: ReturnType<typeof postgres>;
+  __db?: Db;
 };
 
-const client =
-  globalForDb.__pgClient ??
-  postgres(env.DATABASE_URL, {
-    prepare: false,
-    max: 1,
-    // A free-tier Supabase project pauses after inactivity; without this the
-    // singleton keeps a dead socket and every later query hangs behind it.
-    // Recycle idle/old connections so the next query dials a fresh one.
-    idle_timeout: 20,
-    max_lifetime: 60 * 20,
-    connect_timeout: 15,
-  });
+type Db = ReturnType<typeof drizzle<typeof schema>>;
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__pgClient = client;
+/** Node (scripts, `next dev`, tests): one shared client, cached across hot reloads. */
+function sharedDb(): Db {
+  if (!globalForDb.__db) {
+    const client = globalForDb.__pgClient ?? postgres(env.DATABASE_URL, clientOptions);
+    if (process.env.NODE_ENV !== "production") globalForDb.__pgClient = client;
+    globalForDb.__db = drizzle(client, { schema });
+  }
+  return globalForDb.__db;
 }
 
-export const db = drizzle(client, { schema });
+/** Workers: one client per request, created lazily inside the request's scope. */
+function currentDb(): Db {
+  const scope = getDbScope();
+  if (!scope) return sharedDb();
+  scope.db ??= drizzle(postgres(scope.connectionString, clientOptions), { schema });
+  return scope.db as Db;
+}
+
+/**
+ * `db` looks like a plain Drizzle client, but resolves to the current
+ * request's client on Workers (see ./request-scope.ts) and to the shared client
+ * everywhere else, so no call site changes.
+ */
+export const db: Db = new Proxy({} as Db, {
+  get(_target, prop) {
+    const target = currentDb();
+    const value = Reflect.get(target, prop, target);
+    return typeof value === "function" ? value.bind(target) : value;
+  },
+});
 
 /**
  * Pings the DB until it answers, or throws after `deadlineMs`. A suspended
