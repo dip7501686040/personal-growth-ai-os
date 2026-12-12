@@ -75,6 +75,9 @@ export const agentNameEnum = pgEnum("agent_name", [
   "chief_of_staff",
   "activity_analyzer",
   "extractor",
+  // Shop agents (sold to local businesses). See src/control-plane/agents/.
+  "booking_agent",
+  "order_agent",
 ]);
 
 export const agentStatusEnum = pgEnum("agent_status", [
@@ -114,6 +117,9 @@ export const approvalActionEnum = pgEnum("approval_action", [
   "apply_job",
   "publish_content",
   "contact_client",
+  // Shop agents: the shop owner confirms a booking / accepts an order.
+  "confirm_booking",
+  "accept_order",
 ]);
 
 export const learningCategoryEnum = pgEnum("learning_category", [

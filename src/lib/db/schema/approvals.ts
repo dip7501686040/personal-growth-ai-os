@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   jsonb,
   pgTable,
@@ -12,9 +13,9 @@ import {
   approvalActionEnum,
   approvalStatusEnum,
   createdAt,
-  userId,
 } from "./_shared";
 import { agentRuns } from "./agents";
+import { shops } from "./shops";
 
 /**
  * Human-in-the-loop gate. Agents (and some deterministic flows) create an
@@ -24,7 +25,9 @@ export const approvals = pgTable(
   "approvals",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId,
+    /** Null for a shop approval (owner confirms a booking / accepts an order). */
+    userId: uuid("user_id"),
+    shopId: uuid("shop_id").references(() => shops.id, { onDelete: "cascade" }),
     agentRunId: uuid("agent_run_id").references(() => agentRuns.id, {
       onDelete: "set null",
     }),
@@ -42,7 +45,11 @@ export const approvals = pgTable(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     createdAt,
   },
-  (t) => [index("approvals_user_status_idx").on(t.userId, t.status)],
+  (t) => [
+    index("approvals_user_status_idx").on(t.userId, t.status),
+    index("approvals_shop_status_idx").on(t.shopId, t.status),
+    check("approvals_owner_chk", sql`${t.userId} is not null or ${t.shopId} is not null`),
+  ],
 ).enableRLS();
 
 export type Approval = typeof approvals.$inferSelect;

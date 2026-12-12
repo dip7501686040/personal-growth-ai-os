@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   integer,
   jsonb,
@@ -10,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { shops } from "./shops";
 import {
   actorEnum,
   agentEventLevelEnum,
@@ -17,7 +19,6 @@ import {
   agentStatusEnum,
   agentTriggerEnum,
   createdAt,
-  userId,
 } from "./_shared";
 
 /**
@@ -29,7 +30,11 @@ export const agentRuns = pgTable(
   "agent_runs",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId,
+    /** The signed-in user the run belongs to. Null for a customer-triggered
+     *  shop run (no login) — those carry a `shopId` instead. */
+    userId: uuid("user_id"),
+    /** The shop a booking/order agent run belongs to (null for personal agents). */
+    shopId: uuid("shop_id").references(() => shops.id, { onDelete: "cascade" }),
     agentName: agentNameEnum("agent_name").notNull(),
     status: agentStatusEnum("status").notNull().default("triggered"),
     triggerSource: agentTriggerEnum("trigger_source").notNull(),
@@ -58,6 +63,12 @@ export const agentRuns = pgTable(
     uniqueIndex("agent_runs_idempotency_idx")
       .on(t.userId, t.agentName, t.triggerKey)
       .where(sql`${t.triggerKey} is not null`),
+    index("agent_runs_shop_agent_created_idx").on(
+      t.shopId,
+      t.agentName,
+      t.createdAt,
+    ),
+    check("agent_runs_owner_chk", sql`${t.userId} is not null or ${t.shopId} is not null`),
   ],
 ).enableRLS();
 
@@ -66,7 +77,8 @@ export const agentEvents = pgTable(
   "agent_events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId,
+    userId: uuid("user_id"),
+    shopId: uuid("shop_id").references(() => shops.id, { onDelete: "cascade" }),
     agentRunId: uuid("agent_run_id")
       .notNull()
       .references(() => agentRuns.id, { onDelete: "cascade" }),
