@@ -10,7 +10,9 @@ export type AgentName =
   | "business"
   | "chief_of_staff"
   | "activity_analyzer"
-  | "extractor";
+  | "extractor"
+  | "booking_agent"
+  | "order_agent";
 
 export interface TokenUsage {
   inputTokens: number | null;

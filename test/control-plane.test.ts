@@ -33,7 +33,7 @@ test("only shop supervisors are sellable, and they expose their subagents", () =
 
 const base: AgentDefinition = agentDefinitionSchema.parse({
   id: "a", name: "A", description: "d", version: 1, role: "supervisor", menu: "business", audience: "shop",
-  ui: { label: "A", slug: "a" }, model: { provider: "gemini", model: "m" },
+  instructions: "Test agent used only by the registry validation tests.", ui: { label: "A", slug: "a" }, model: { provider: "gemini", model: "m" },
   limits: { max_steps: 5, max_llm_calls: 2, timeout: "1m" },
 });
 
@@ -41,7 +41,7 @@ test("validateRegistry catches bad references", () => {
   assert.deepEqual(validateRegistry([base]), []);
   const orphanSub = { ...base, id: "s", role: "subagent" as const };
   assert.match(validateRegistry([base, orphanSub]).join(), /not used by any supervisor/);
-  const missing = { ...base, graph: { subagents: ["nope"] } };
+  const missing = { ...base, graph: { subagents: ["nope"], relay: "direct" as const } };
   assert.match(validateRegistry([missing]).join(), /unknown subagent/);
   const badHitl = { ...base, hitl: { ...base.hitl, require_approval_for: ["x"] } };
   assert.match(validateRegistry([badHitl]).join(), /hitl tool "x"/);

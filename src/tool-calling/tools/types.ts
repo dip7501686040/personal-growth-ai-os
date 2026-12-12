@@ -1,0 +1,35 @@
+import type { ZodType } from "zod";
+import type { Shop } from "@/lib/db/schema";
+
+/**
+ * What a tool may know. The shop, conversation and run come from the server —
+ * a model can't pick another shop by writing an id into its arguments.
+ */
+export type ToolContext = {
+  shop: Shop;
+  conversationId: string;
+  runId: string;
+  now: Date;
+  /** Stable per (conversation, tool, arguments): a retried call can't double-write. */
+  idempotencyKey: string;
+};
+
+export type ToolOutcome = {
+  ok: boolean;
+  /** Compact JSON the model reads back. */
+  data: Record<string, unknown>;
+  /** Set when a write succeeded, so the output guardrail can check the reply's claims. */
+  effect?: "booking_created" | "booking_rescheduled" | "booking_cancelled";
+  /** The write is waiting for the shop owner to approve it. */
+  needsApproval?: boolean;
+};
+
+export interface ToolDef<A = unknown> {
+  name: string;
+  /** One line shown to the model. */
+  description: string;
+  /** Argument names with types, shown to the model. */
+  argsHelp: string;
+  schema: ZodType<A>;
+  run(ctx: ToolContext, args: A): Promise<ToolOutcome>;
+}

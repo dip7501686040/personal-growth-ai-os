@@ -328,6 +328,12 @@ async function resolveApprovals(shopId: string, bookingId: string, status: "appr
     );
 }
 
+export async function lookupOwnBooking(shop: Shop, ref: string, phone: string) {
+  const found = await findOwnBooking(shop, ref, phone);
+  if (!found) return NOT_FOUND;
+  return { ok: true as const, booking: summarize(shop, found.booking, found.service) };
+}
+
 export async function cancelOwnBooking(shop: Shop, ref: string, phone: string, now = new Date()) {
   const found = await findOwnBooking(shop, ref, phone);
   if (!found) return NOT_FOUND;

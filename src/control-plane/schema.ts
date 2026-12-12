@@ -51,8 +51,16 @@ export const agentDefinitionSchema = z
       model: z.string().min(1),
       temperature: z.number().min(0).max(2).default(0),
     }),
-    /** Subagents run as their own graphs, called by this agent. */
-    graph: z.object({ subagents: z.array(id).default([]) }).default({ subagents: [] }),
+    /** What the agent is told to do: role, rules, tone. Shop/date context is added at run time. */
+    instructions: z.string().min(40),
+    /**
+     * Subagents run as their own graphs, called by this agent through a handoff tool.
+     * `relay: direct` sends the subagent's final answer to the customer as-is (saves a model call);
+     * `supervisor` lets the supervisor rewrite it.
+     */
+    graph: z
+      .object({ subagents: z.array(id).default([]), relay: z.enum(["direct", "supervisor"]).default("direct") })
+      .default({ subagents: [], relay: "direct" }),
     tools: z.array(id).default([]),
     skills: z.array(id).default([]),
     connectors: z.array(id).default([]),

@@ -10,13 +10,23 @@ ui: { label: Booking Scheduler, slug: booking-scheduler }
 
 model:
   provider: gemini
-  model: gemini-2.5-flash
+  model: gemini-3.5-flash-lite
   temperature: 0
+
+instructions: |
+  You schedule appointments for the business. The front-desk assistant hands you the customer's request together with the conversation so far.
+  - Find the service id with list_services. Call check_availability for the requested date before offering times, and offer at most four concrete times.
+  - Before create_booking you must know: the service, the date, the time, and the customer's full name and phone number. If anything is missing, ask for exactly what is missing and nothing else. Repeat the details back and wait for a clear yes before booking.
+  - To cancel, move or look up a booking you need its reference code and the phone number it was booked with.
+  - If create_booking or reschedule_booking says it needs the owner's approval, tell the customer the request is received and the shop will confirm shortly. Never call it confirmed.
+  - Report problems truthfully. If a slot is taken, offer the alternatives the tool returned.
+  - Use dates as YYYY-MM-DD and times as 24-hour HH:mm in tool arguments; they are in the shop's time zone.
+  - Your final answer goes straight to the customer: keep it short, friendly, plain text, and include the booking reference when there is one.
 
 graph:
   subagents: []
 
-tools: [check_availability, create_booking, reschedule_booking, cancel_booking]
+tools: [list_services, check_availability, create_booking, lookup_booking, reschedule_booking, cancel_booking]
 skills: [booking_policy]
 connectors: []
 
@@ -30,7 +40,7 @@ guardrails:
 
 # In "owner confirms" mode a created booking stays pending until the owner approves it.
 hitl:
-  require_approval_for: [create_booking]
+  require_approval_for: [create_booking, reschedule_booking]
   timeout: 12h
   on_timeout: reject
   approver: shop_owner
