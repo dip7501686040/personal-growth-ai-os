@@ -11,6 +11,33 @@ import { CRON_JOBS } from "./worker/cron.ts";
  */
 const secret = () => bindings.secret();
 
+// Secrets that are always declared: the app needs these to run.
+//
+// Optional secrets are opt-in. A declared secret that isn't supplied at deploy
+// time makes `cf deploy` try to inherit it from a previous version, which fails
+// on a first deploy ("cannot inherit bindings: no previous version exists").
+// So only declare the optional ones you actually have a value for:
+//   CF_OPTIONAL_SECRETS=OPENAI_API_KEY,GITHUB_TOKEN pnpm build:vinext
+// and include the same keys in the --secrets-file you deploy with.
+const OPTIONAL_SECRETS = [
+  "DEMO_EMAIL",
+  "DEMO_PASSWORD",
+  "DEMO_USER_ID",
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "GITHUB_TOKEN",
+  "ADZUNA_APP_ID",
+  "ADZUNA_APP_KEY",
+  "SERPAPI_KEY",
+  "CLOUDINARY_URL",
+] as const;
+const wanted = new Set(
+  (process.env.CF_OPTIONAL_SECRETS ?? "").split(",").map((k) => k.trim()),
+);
+const optionalSecrets = Object.fromEntries(
+  OPTIONAL_SECRETS.filter((k) => wanted.has(k)).map((k) => [k, secret()]),
+);
+
 // Optional: create a Hyperdrive config for the Supabase *session pooler* URL
 // (`cf hyperdrive create ...`), then set HYPERDRIVE_ID when building/deploying.
 // Without it the Worker connects straight to DATABASE_URL.
@@ -51,29 +78,21 @@ export default defineConfig({
       CRON_SECRET: secret(),
       OWNER_USER_ID: secret(),
 
-      // demo account
-      DEMO_EMAIL: secret(),
-      DEMO_PASSWORD: secret(),
-      DEMO_USER_ID: secret(),
+      // demo account budget
       DEMO_LLM_CALLS_PER_DAY: secret(),
 
-      // LLM providers
+      // LLM / embeddings
       GEMINI_API_KEY: secret(),
-      OPENAI_API_KEY: secret(),
-      ANTHROPIC_API_KEY: secret(),
       EMBEDDINGS_PROVIDER: secret(),
 
-      // connectors
-      GITHUB_TOKEN: secret(),
-      ADZUNA_APP_ID: secret(),
-      ADZUNA_APP_KEY: secret(),
-      SERPAPI_KEY: secret(),
+      // R2 storage
       R2_ACCOUNT_ID: secret(),
       R2_ACCESS_KEY_ID: secret(),
       R2_SECRET_ACCESS_KEY: secret(),
       R2_BUCKET: secret(),
       R2_FILES_BUCKET: secret(),
-      CLOUDINARY_URL: secret(),
+
+      ...optionalSecrets,
     },
   }),
 });
