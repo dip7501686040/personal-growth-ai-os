@@ -1,0 +1,185 @@
+import { requireShopAccess } from "@/lib/access";
+import { notFound } from "next/navigation";
+import { env } from "@/lib/env";
+import { settingsOf } from "@/domain/booking/settings";
+import { WEEKDAY_NAMES } from "@/domain/booking/time";
+import { getWeeklyHours, listAllServices, listClosures } from "@/domain/booking/manage";
+import { ActionForm } from "@/components/shop/action-form";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { addClosureAction, removeClosureAction, saveHoursAction, saveServiceAction, saveSettingsAction, toggleServiceAction } from "./actions";
+
+export const metadata = { title: "Shop setup" };
+
+const hhmm = (t: string) => t.slice(0, 5);
+
+export default async function ShopSettingsPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const { access, shop, membership } = await requireShopAccess(slug);
+  if (access.role !== "admin" && membership?.role !== "owner") notFound();
+
+  const [services, hours, closures] = await Promise.all([listAllServices(shop.id), getWeeklyHours(shop.id), listClosures(shop.id)]);
+  const s = settingsOf(shop);
+  const link = `${env.APP_URL.replace(/\/$/, "")}/s/${shop.slug}`;
+  const periods = (d: number) => hours.filter((h) => h.weekday === d);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Shop setup</h1>
+        <p className="mt-1 text-sm text-muted-foreground">What your booking assistant tells customers. Changes apply to the next chat message.</p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Your customer link</CardTitle>
+          <CardDescription>Share this link or put it on your Instagram, Google profile or a QR code.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <a href={link} target="_blank" rel="noreferrer" className="break-all text-sm underline">
+            {link}
+          </a>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Shop details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ActionForm action={saveSettingsAction} slug={shop.slug} label="Save" className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="name">Shop name</Label>
+              <Input id="name" name="name" defaultValue={shop.name} required />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="timezone">Time zone</Label>
+              <Input id="timezone" name="timezone" defaultValue={shop.timezone} placeholder="Asia/Kolkata" required />
+            </div>
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              <Label htmlFor="greeting">Greeting (optional)</Label>
+              <Input id="greeting" name="greeting" defaultValue={s.greeting ?? ""} maxLength={300} placeholder="Hi! Welcome to Raju Salon — how can I help?" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="confirmation_mode">New bookings</Label>
+              <select id="confirmation_mode" name="confirmation_mode" defaultValue={s.confirmation_mode} className="h-9 rounded-md border bg-background px-3 text-sm">
+                <option value="owner">Wait for my approval</option>
+                <option value="auto">Confirm automatically</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="cancellation_window_hours">Customers can change or cancel until (hours before)</Label>
+              <Input id="cancellation_window_hours" name="cancellation_window_hours" type="number" min={0} max={168} defaultValue={s.cancellation_window_hours} />
+            </div>
+          </ActionForm>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Services</CardTitle>
+          <CardDescription>What customers can book. Hidden services stay in your history but aren&apos;t offered.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          {services.map((v) => (
+            <div key={v.id} className="flex flex-col gap-2 border-b pb-4 last:border-b-0">
+              <ActionForm action={saveServiceAction} slug={shop.slug} label="Update" size="sm" variant="outline" hidden={{ serviceId: v.id }} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs">Name {!v.active && <Badge variant="secondary">hidden</Badge>}</Label>
+                  <Input name="name" defaultValue={v.name} required />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs">Minutes</Label>
+                  <Input name="durationMin" type="number" min={5} max={720} defaultValue={v.durationMin} required />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs">Price ({shop.currency})</Label>
+                  <Input name="price" type="number" min={0} step="0.01" defaultValue={v.priceMinor == null ? "" : v.priceMinor / 100} />
+                </div>
+              </ActionForm>
+              <ActionForm action={toggleServiceAction} slug={shop.slug} label={v.active ? "Hide from customers" : "Show to customers"} pendingLabel="…" size="sm" variant="ghost" hidden={{ serviceId: v.id, active: String(!v.active) }} />
+            </div>
+          ))}
+          <div>
+            <p className="mb-2 text-sm font-medium">Add a service</p>
+            <ActionForm action={saveServiceAction} slug={shop.slug} label="Add service" pendingLabel="Adding…" className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+              <div className="flex flex-col gap-1">
+                <Label className="text-xs">Name</Label>
+                <Input name="name" placeholder="Haircut" required />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label className="text-xs">Minutes</Label>
+                <Input name="durationMin" type="number" min={5} max={720} defaultValue={30} required />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label className="text-xs">Price ({shop.currency})</Label>
+                <Input name="price" type="number" min={0} step="0.01" />
+              </div>
+            </ActionForm>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Opening hours</CardTitle>
+          <CardDescription>Leave a day empty if you&apos;re closed. Use the second row for a split day (e.g. lunch break).</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ActionForm action={saveHoursAction} slug={shop.slug} label="Save hours" className="flex flex-col gap-4">
+            <div className="grid gap-2">
+              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                <div key={d} className="grid grid-cols-[5.5rem_1fr_1fr] items-center gap-2 sm:grid-cols-[6rem_auto_auto_auto_auto]">
+                  <span className="text-sm">{WEEKDAY_NAMES[d]}</span>
+                  {[0, 1].map((i) => (
+                    <div key={i} className="col-span-2 flex items-center gap-1 sm:col-span-1">
+                      <Input name={`open_${d}_${i}`} type="time" defaultValue={periods(d)[i] ? hhmm(periods(d)[i].opensAt) : ""} aria-label={`${WEEKDAY_NAMES[d]} opens ${i + 1}`} />
+                      <span className="text-muted-foreground">–</span>
+                      <Input name={`close_${d}_${i}`} type="time" defaultValue={periods(d)[i] ? hhmm(periods(d)[i].closesAt) : ""} aria-label={`${WEEKDAY_NAMES[d]} closes ${i + 1}`} />
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </ActionForm>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Days off</CardTitle>
+          <CardDescription>Holidays or trips. No bookings are offered on these dates.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {closures.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
+          {closures.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>
+                {c.startsOn}
+                {c.endsOn !== c.startsOn ? ` → ${c.endsOn}` : ""}
+                {c.reason ? <span className="text-muted-foreground"> · {c.reason}</span> : null}
+              </span>
+              <ActionForm action={removeClosureAction} slug={shop.slug} label="Remove" pendingLabel="…" size="sm" variant="ghost" hidden={{ closureId: c.id }} />
+            </div>
+          ))}
+          <ActionForm action={addClosureAction} slug={shop.slug} label="Add days off" pendingLabel="Adding…" className="grid gap-3 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
+            <div className="flex flex-col gap-1">
+              <Label className="text-xs">From</Label>
+              <Input name="from" type="date" required />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label className="text-xs">To (optional)</Label>
+              <Input name="to" type="date" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label className="text-xs">Reason (optional)</Label>
+              <Input name="reason" maxLength={120} placeholder="Diwali" />
+            </div>
+          </ActionForm>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

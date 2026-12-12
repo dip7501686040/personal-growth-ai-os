@@ -14,12 +14,14 @@ export function ShopNav({
   email,
   agents,
   adminView,
+  canManage,
 }: {
   shopSlug: string;
   shopName: string;
   email: string;
   agents: ShopNavAgent[];
   adminView: boolean;
+  canManage: boolean;
 }) {
   const pathname = usePathname();
   const base = `/shop/${shopSlug}`;
@@ -68,6 +70,12 @@ export function ShopNav({
         )}
         {agents.map((a) =>
           link(`${base}/agents/${a.slug}`, a.label, pathname.startsWith(`${base}/agents/${a.slug}`)),
+        )}
+        {canManage && (
+          <>
+            <p className="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Shop</p>
+            {link(`${base}/settings`, "Setup", pathname.startsWith(`${base}/settings`))}
+          </>
         )}
       </nav>
     </aside>

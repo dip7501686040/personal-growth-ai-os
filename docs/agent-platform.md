@@ -71,3 +71,32 @@ Migrations `0028` (tables) and `0029` (double-booking exclusion constraint, RLS,
   (an invited email may create its account), and the invite becomes a `shop_members` row on first sign-in. Supabase's
   own invite email isn't used — its link carries tokens in the URL fragment, which the server can't read.
 - The agent definitions that can be sold are the `audience: shop` supervisors in `src/control-plane/agents/`.
+
+## Shop booking agent (milestone 2)
+
+A customer opens `/s/<shop-slug>` and chats. No login: the browser gets a random httpOnly cookie
+(`sc_<slug>`), and the hash of it keys one `conversations` row.
+
+```
+POST /api/shop/<slug>/chat        (Origin must be this app)
+  → handleCustomerMessage        src/execution-plane/graph/chat.ts
+      limits: 600 chars, 60 messages per chat, 1.5 s gap, shop daily_run_cap, shop active + agent enabled
+      → agent_runs row (shop_id, no user)  + agent_events (masked phone/email)
+      → runAgentGraph              src/execution-plane/graph/runner.ts
+          booking_agent (supervisor) ──handoff──▶ booking_scheduler (subagent, relay: direct)
+          each step: model returns one JSON action {tool | reply}; tools run in src/tool-calling/tools
+          guardrails (src/execution-plane/guardrails): injection flag, per-tool call caps,
+          policy_check (a reply can't claim a booking/cancel/move no tool did)
+      → agent reply stored; run = completed | waiting_for_approval (pending booking) | failed
+```
+
+- The shop id, conversation id and idempotency key come from the server, never from model output
+  (tool arguments are `.strict()` zod schemas, so a `shop_id` argument is rejected).
+- In "owner confirms" mode a booking is `pending` + an `approvals` row; the owner approves on the
+  agent's Data tab, which also posts a message into the customer's chat and finishes the run.
+- Owners edit services, hours, days off and settings at `/shop/<slug>/settings` (staff can only act on bookings).
+- Tests script the model (`test/shop-chat.test.ts`) and run the real runner, tools and DB.
+
+Known limits: the runner is our own loop (not LangGraph); one customer turn costs ~4–5 model calls;
+there is no per-IP rate limit yet (only per chat and per shop); approval is DB state until the
+Workflows milestone replaces it with `waitForEvent`.

@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireShopAccess } from "@/lib/access";
 import { getShopAgent, listShopBookings, listShopOrders } from "@/domain/shops/service";
 import { fmtDateTime } from "@/lib/format";
+import { localDateString, localTimeString } from "@/domain/booking/time";
+import { BookingActions } from "@/components/shop/booking-actions";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -27,12 +29,15 @@ export default async function AgentDataPage({ params }: { params: Promise<{ slug
             <TableHead>Service</TableHead>
             <TableHead>Customer</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((b) => (
             <TableRow key={b.id}>
-              <TableCell>{fmtDateTime(b.startsAt)}</TableCell>
+              <TableCell>
+                {localDateString(b.startsAt, shop.timezone)} {localTimeString(b.startsAt, shop.timezone)}
+              </TableCell>
               <TableCell>{b.service}</TableCell>
               <TableCell>
                 {b.customer}
@@ -40,6 +45,9 @@ export default async function AgentDataPage({ params }: { params: Promise<{ slug
               </TableCell>
               <TableCell>
                 <Badge variant="secondary">{b.status.replace("_", " ")}</Badge>
+              </TableCell>
+              <TableCell>
+                <BookingActions slug={shop.slug} bookingId={b.id} status={b.status} />
               </TableCell>
             </TableRow>
           ))}

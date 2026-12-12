@@ -11,7 +11,7 @@ export default async function ShopLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const { access, shop } = await requireShopAccess(slug);
+  const { access, shop, membership } = await requireShopAccess(slug);
   const agents = await listShopAgentDefs(shop.id, { includeDisabled: access.role === "admin" });
 
   return (
@@ -22,6 +22,7 @@ export default async function ShopLayout({
         email={access.user.email ?? ""}
         agents={agents.map((a) => ({ slug: a.ui.slug, label: a.ui.label }))}
         adminView={access.role === "admin"}
+        canManage={access.role === "admin" || membership?.role === "owner"}
       />
       <main className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 md:px-8 md:py-8">
         <div className="mx-auto w-full max-w-5xl">{children}</div>
