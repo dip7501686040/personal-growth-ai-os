@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import {
   requestMagicLink,
+  requestPasswordReset,
   signInWithPassword,
   tryDemoAction,
   type LoginState,
@@ -32,8 +33,15 @@ export default function LoginPage() {
     FormData
   >(tryDemoAction, null);
 
-  const state = pwState ?? linkState ?? demoState;
-  const pending = pwPending || linkPending || demoPending;
+  const [resetState, resetAction, resetPending] = useActionState<
+    LoginState,
+    FormData
+  >(requestPasswordReset, null);
+
+  // Show the message from whichever button was pressed last.
+  const [last, setLast] = useState<"pw" | "link" | "demo" | "reset">("pw");
+  const state = { pw: pwState, link: linkState, demo: demoState, reset: resetState }[last];
+  const pending = pwPending || linkPending || demoPending || resetPending;
 
   return (
     <div className="flex min-h-svh items-center justify-center bg-background p-4">
@@ -67,7 +75,7 @@ export default function LoginPage() {
               />
             </div>
 
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending} onClick={() => setLast("pw")}>
               {pwPending ? "Signing in…" : "Sign in"}
             </Button>
             <Button
@@ -75,8 +83,19 @@ export default function LoginPage() {
               variant="ghost"
               formAction={linkAction}
               disabled={pending}
+              onClick={() => setLast("link")}
             >
               {linkPending ? "Sending…" : "Email me a magic link instead"}
+            </Button>
+            <Button
+              type="submit"
+              variant="link"
+              size="sm"
+              formAction={resetAction}
+              disabled={pending}
+              onClick={() => setLast("reset")}
+            >
+              {resetPending ? "Sending…" : "Forgot password? Email me a reset link"}
             </Button>
             <Button
               type="submit"
@@ -84,6 +103,7 @@ export default function LoginPage() {
               formAction={demoAction}
               formNoValidate
               disabled={pending}
+              onClick={() => setLast("demo")}
             >
               {demoPending ? "Entering demo…" : "Try the demo (read/write, resets daily)"}
             </Button>

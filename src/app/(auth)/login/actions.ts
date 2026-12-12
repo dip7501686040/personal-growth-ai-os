@@ -54,6 +54,36 @@ export async function requestMagicLink(
   return SENT;
 }
 
+const RESET_SENT = {
+  ok: true,
+  message: "If that address can sign in, a password-reset link is on its way.",
+} as const;
+
+/**
+ * Emails a password-reset link. PKCE flow: the link returns to
+ * /auth/callback?code=…&next=/reset-password, which signs the user in with a
+ * short recovery session and lands them on the set-new-password form.
+ * Same generic response whether or not the email is allowlisted.
+ */
+export async function requestPasswordReset(
+  _prev: LoginState,
+  formData: FormData,
+): Promise<LoginState> {
+  const parsed = schema.safeParse({ email: formData.get("email") });
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid email." };
+  }
+  if (!isAllowedEmail(parsed.data.email)) return RESET_SENT;
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${env.APP_URL}/auth/callback?next=/reset-password`,
+  });
+  if (error) return { ok: false, message: error.message };
+
+  return RESET_SENT;
+}
+
 const BAD_CREDS = {
   ok: false,
   message: "Invalid email or password.",
