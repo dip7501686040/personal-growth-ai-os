@@ -67,7 +67,9 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       // Data cache for `revalidate`/`revalidatePath` (vinext KV adapter, see vite.config.ts).
-      VINEXT_KV_CACHE: bindings.kv(),
+      // Namespace created by the first deploy attempt (personal-growth-ai-os-vinext-kv-cache).
+      // Pinning the id stops `cf deploy` trying to create it again.
+      VINEXT_KV_CACHE: bindings.kv({ id: "0aacf4b0a9a54e2292a7b01141753bf0" }),
       ...hyperdrive,
 
       // core
