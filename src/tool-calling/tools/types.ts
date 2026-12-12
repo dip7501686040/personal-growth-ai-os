@@ -19,7 +19,7 @@ export type ToolOutcome = {
   /** Compact JSON the model reads back. */
   data: Record<string, unknown>;
   /** Set when a write succeeded, so the output guardrail can check the reply's claims. */
-  effect?: "booking_created" | "booking_rescheduled" | "booking_cancelled";
+  effect?: "booking_created" | "booking_rescheduled" | "booking_cancelled" | "booking_status";
   /** The write is waiting for the shop owner to approve it. */
   needsApproval?: boolean;
 };

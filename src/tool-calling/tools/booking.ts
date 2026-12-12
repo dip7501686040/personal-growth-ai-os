@@ -126,7 +126,7 @@ export const lookupBookingTool: ToolDef<z.infer<typeof lookupArgs>> = {
   async run({ shop }, a) {
     const r = await lookupOwnBooking(shop, a.reference, a.phone);
     if (!r.ok) return failure(r);
-    return { ok: true, data: { reference: r.booking.ref, status: r.booking.status, service: r.booking.service, date: r.booking.date, time: r.booking.time } };
+    return { ok: true, effect: "booking_status", data: { reference: r.booking.ref, status: r.booking.status, service: r.booking.service, date: r.booking.date, time: r.booking.time } };
   },
 };
 

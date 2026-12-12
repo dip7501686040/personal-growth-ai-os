@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import {
+  agentRuns,
   approvals,
   bookings,
   messages,
@@ -55,6 +56,12 @@ export async function decideBooking(
           sql`${approvals.context}->>'bookingId' = ${b.id}`,
         ),
       );
+    // The run that asked for approval is finished once the owner has decided.
+    if (b.agentRunId)
+      await db
+        .update(agentRuns)
+        .set({ status: "completed", finishedAt: new Date() })
+        .where(and(eq(agentRuns.id, b.agentRunId), eq(agentRuns.shopId, shop.id), eq(agentRuns.status, "waiting_for_approval")));
   }
 
   if (b.conversationId && (decision === "approve" || decision === "reject" || decision === "cancel")) {
