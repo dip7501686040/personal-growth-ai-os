@@ -12,6 +12,10 @@ export const shopSettingsSchema = z.object({
   min_notice_minutes: z.number().int().min(0).max(10080).default(60),
   horizon_days: z.number().int().min(1).max(180).default(60),
   /** Customer messages the agent will answer per rolling 24h — protects the model budget. */
+  /** Order agent: does the shop deliver, or is it pickup only? */
+  accepts_delivery: z.boolean().default(false),
+  /** Order agent: smallest order total, in whole currency units (0 = none). */
+  minimum_order_amount: z.number().min(0).max(1_000_000).default(0),
   daily_run_cap: z.number().int().min(1).max(5000).default(150),
 });
 

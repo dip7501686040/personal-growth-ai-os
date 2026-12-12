@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 type Msg = { id: string; role: "customer" | "agent" | "owner"; content: string };
 
 /** The customer-facing chat. Polls for replies the shop owner posts after the agent has answered. */
-export function ChatWidget({ slug, shopName, greeting, initial }: { slug: string; shopName: string; greeting: string; initial: Msg[] }) {
+export function ChatWidget({ slug, agent, shopName, subtitle, greeting, initial }: { slug: string; agent: string; shopName: string; subtitle: string; greeting: string; initial: Msg[] }) {
   const [messages, setMessages] = useState<Msg[]>(initial);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -33,7 +33,7 @@ export function ChatWidget({ slug, shopName, greeting, initial }: { slug: string
     const tick = async () => {
       if (document.visibilityState !== "visible" || !lastId.current) return;
       try {
-        const r = await fetch(`/api/shop/${slug}/chat?after=${lastId.current}`, { cache: "no-store" });
+        const r = await fetch(`/api/shop/${slug}/chat?agent=${agent}&after=${lastId.current}`, { cache: "no-store" });
         if (r.ok) add((await r.json()).messages ?? []);
       } catch {
         /* offline: try again next tick */
@@ -41,7 +41,7 @@ export function ChatWidget({ slug, shopName, greeting, initial }: { slug: string
     };
     const t = setInterval(tick, 6000);
     return () => clearInterval(t);
-  }, [slug, add]);
+  }, [slug, agent, add]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +56,7 @@ export function ChatWidget({ slug, shopName, greeting, initial }: { slug: string
       const r = await fetch(`/api/shop/${slug}/chat`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: content }),
+        body: JSON.stringify({ message: content, agent }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -66,7 +66,7 @@ export function ChatWidget({ slug, shopName, greeting, initial }: { slug: string
         return;
       }
       // Replace the optimistic line with the stored messages (so ids are real).
-      const sync = await fetch(`/api/shop/${slug}/chat`, { cache: "no-store" });
+      const sync = await fetch(`/api/shop/${slug}/chat?agent=${agent}`, { cache: "no-store" });
       const all: Msg[] = sync.ok ? ((await sync.json()).messages ?? []) : [];
       if (all.length) {
         setMessages(all);
@@ -87,7 +87,7 @@ export function ChatWidget({ slug, shopName, greeting, initial }: { slug: string
     <div className="mx-auto flex h-svh max-w-xl flex-col bg-background">
       <header className="border-b px-4 py-3">
         <h1 className="text-base font-semibold">{shopName}</h1>
-        <p className="text-xs text-muted-foreground">Chat with our assistant · bookings are confirmed by the shop</p>
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
       </header>
       <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
         <Bubble role="agent">{greeting}</Bubble>

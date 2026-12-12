@@ -31,36 +31,48 @@ export function redactPii(text: string): string {
 /* ── output ────────────────────────────────────────────────────────── */
 
 export type ToolEffect = {
-  effect: "booking_created" | "booking_rescheduled" | "booking_cancelled" | "booking_status";
-  /** The booking exists but is waiting for the owner. */
+  effect:
+    | "booking_created"
+    | "booking_rescheduled"
+    | "booking_cancelled"
+    | "booking_status"
+    | "order_placed"
+    | "order_cancelled"
+    | "order_status";
+  /** The booking/order exists but is waiting for the owner. */
   pending: boolean;
 };
 
 const CLAIM_CONFIRMED =
-  /\b(?:is|are|has been|have been|now|been|got)\s+(?:now\s+)?(?:booked|confirmed|scheduled)\b|\bi(?:'ve| have)\s+(?:booked|scheduled|confirmed)\b|\byou(?:'re| are)\s+(?:all set|booked|confirmed)\b|\bbooking (?:is )?confirmed\b/i;
-const CLAIM_CANCELLED = /\b(?:has been|have been|is now|i(?:'ve| have))\s+cancell?ed\b|\bcancell?ed (?:your|the) (?:booking|appointment)\b/i;
+  /\b(?:is|are|has been|have been|now|been|got)\s+(?:now\s+)?(?:booked|confirmed|scheduled|accepted)\b|\bi(?:'ve| have)\s+(?:booked|scheduled|confirmed)\b|\byou(?:'re| are)\s+(?:all set|booked|confirmed)\b|\b(?:booking|order) (?:is )?confirmed\b|\b(?:shop|owner) (?:has )?(?:confirmed|accepted)\b/i;
+const CLAIM_CANCELLED = /\b(?:has been|have been|is now|i(?:'ve| have))\s+cancell?ed\b|\bcancell?ed (?:your|the) (?:booking|appointment|order)\b/i;
 const CLAIM_MOVED = /\b(?:has been|have been|is now|i(?:'ve| have))\s+(?:rescheduled|moved|changed)\b/i;
+const CLAIM_ORDER_PLACED = /\bi(?:'ve| have)\s+(?:placed|submitted|sent)\b|\border (?:has been|was|is now)\s+(?:placed|submitted|sent)\b/i;
 
 /**
- * The model's reply may only say a booking was made, moved or cancelled if a tool
- * actually did it in this run — otherwise a customer would turn up for nothing.
+ * The model's reply may only say a booking or order was made, moved or cancelled if a tool
+ * actually did it in this run — otherwise a customer would turn up (or wait) for nothing.
+ * "Confirmed"/"accepted" is only allowed once the shop has really decided (seen via a status lookup).
  */
 export function policyCheck(reply: string, effects: ToolEffect[]): { ok: true } | { ok: false; problem: string } {
   const has = (e: ToolEffect["effect"]) => effects.some((x) => x.effect === e);
   const settled = (e: ToolEffect["effect"]) => effects.some((x) => x.effect === e && !x.pending);
-  if (CLAIM_CONFIRMED.test(reply) && !settled("booking_created") && !settled("booking_rescheduled") && !has("booking_status")) {
+  if (CLAIM_CONFIRMED.test(reply) && !settled("booking_created") && !settled("booking_rescheduled") && !has("booking_status") && !settled("order_status")) {
     return {
       ok: false,
       problem: effects.some((x) => x.pending)
-        ? "You said the booking is confirmed, but it is still waiting for the shop's approval. Say the request was received and the shop will confirm."
-        : "You said a booking is confirmed but no tool made one in this conversation turn. Only state what a tool returned.",
+        ? "You said it is confirmed/accepted, but it is still waiting for the shop's approval. Say the request was received and the shop will confirm."
+        : "You said something is confirmed but no tool confirmed it in this conversation turn. Only state what a tool returned.",
     };
   }
-  if (CLAIM_CANCELLED.test(reply) && !has("booking_cancelled")) {
-    return { ok: false, problem: "You said a booking was cancelled but cancel_booking has not succeeded. Only state what a tool returned." };
+  if (CLAIM_CANCELLED.test(reply) && !has("booking_cancelled") && !has("order_cancelled")) {
+    return { ok: false, problem: "You said something was cancelled but the cancel tool has not succeeded. Only state what a tool returned." };
   }
   if (CLAIM_MOVED.test(reply) && !has("booking_rescheduled")) {
     return { ok: false, problem: "You said a booking was moved but reschedule_booking has not succeeded. Only state what a tool returned." };
+  }
+  if (CLAIM_ORDER_PLACED.test(reply) && !has("order_placed") && !has("order_status")) {
+    return { ok: false, problem: "You said an order was placed but place_order has not succeeded. Only state what a tool returned." };
   }
   return { ok: true };
 }

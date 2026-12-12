@@ -1,25 +1,34 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicShop } from "@/domain/shops/public";
-import { listConversation } from "@/execution-plane/graph/chat";
-import { ChatWidget } from "@/components/shop/chat-widget";
+import { PublicChat } from "@/components/shop/public-chat";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const found = await getPublicShop((await params).slug);
-  return found ? { title: `${found.shop.name} — chat & book`, robots: { index: false } } : {};
+  return found ? { title: `${found.shop.name} — chat`, robots: { index: false } } : {};
 }
+
+const CHOICE: Record<string, string> = { booking_agent: "Book an appointment", order_agent: "Place an order" };
 
 export default async function PublicShopPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const found = await getPublicShop(slug);
   if (!found) notFound();
 
-  const token = (await cookies()).get(`sc_${slug}`)?.value;
-  const rows = token ? await listConversation(found.shop, token) : [];
-  const initial = rows.flatMap((m) => (m.role === "customer" || m.role === "agent" || m.role === "owner" ? [{ id: m.id, role: m.role, content: m.content }] : []));
+  if (found.agents.length === 1) return <PublicChat slug={slug} found={found} def={found.agents[0]} />;
 
-  return <ChatWidget slug={slug} shopName={found.shop.name} greeting={found.greeting} initial={initial} />;
+  return (
+    <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-4 px-6">
+      <h1 className="text-2xl font-semibold tracking-tight">{found.shop.name}</h1>
+      <p className="text-sm text-muted-foreground">How can we help?</p>
+      {found.agents.map((a) => (
+        <Link key={a.id} href={`/s/${slug}/${a.ui.slug}`} className="rounded-xl border px-4 py-4 text-base font-medium transition-colors hover:bg-muted">
+          {CHOICE[a.id] ?? a.name}
+        </Link>
+      ))}
+    </main>
+  );
 }

@@ -208,14 +208,16 @@ export const AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       "model": "gemini-3.5-flash-lite",
       "temperature": 0
     },
-    "instructions": "You take orders for the business. The order assistant hands you the customer's request together with the conversation so far.\n- Use price_order to build and price the order from the real catalogue. Repeat the items, quantities and total back and wait for a clear yes before placing it.\n- Before place_order you must know the customer's full name and phone number and whether it is pickup or delivery.\n- place_order sends the order to the owner, who accepts or rejects it. Tell the customer it is waiting for the shop to accept; never call it confirmed.\n- Report problems truthfully, for example an item that is unavailable.\n- Your final answer goes straight to the customer: keep it short, friendly, plain text, and include the order reference when there is one.\n",
+    "instructions": "You take orders for the business. The order assistant hands you the customer's request together with the conversation so far.\n- Use list_catalog to find the item ids, then price_order to build and price the order from the real catalogue. Repeat the items, quantities and total back and wait for a clear yes before placing it.\n- Before place_order you must know the customer's full name and phone number and whether it is pickup or delivery.\n- If the customer wants delivery, ask for the full address. If place_order says delivery isn't available, offer pickup.\n- To check or cancel an order you need its reference code and the phone number it was placed with. Orders can only be cancelled until the shop accepts them.\n- place_order sends the order to the owner, who accepts or rejects it. Tell the customer it is waiting for the shop to accept; never call it confirmed.\n- Report problems truthfully, for example an item that is unavailable.\n- Your final answer goes straight to the customer: keep it short, friendly, plain text, and include the order reference when there is one.\n",
     "graph": {
       "subagents": [],
       "relay": "direct"
     },
     "tools": [
+      "list_catalog",
       "price_order",
       "place_order",
+      "lookup_order",
       "cancel_order"
     ],
     "skills": [
@@ -228,12 +230,12 @@ export const AGENT_DEFINITIONS: readonly AgentDefinition[] = [
       ],
       "tool_call": {
         "place_order": {
-          "max_amount": 50000,
+          "max_amount": 1000000,
           "require_idempotency_key": true,
-          "max_calls_per_run": 1
+          "max_calls_per_run": 2
         },
         "cancel_order": {
-          "max_calls_per_run": 1
+          "max_calls_per_run": 2
         }
       },
       "output": [

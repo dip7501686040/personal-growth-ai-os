@@ -206,6 +206,8 @@ async function runNode(
       conversationId: input.conversationId,
       runId: input.runId,
       now: input.now,
+      agentId: input.supervisor.id,
+      limits: limits ? { max_amount: limits.max_amount } : undefined,
       // Same conversation + tool + arguments → same key, so a retried call can't book twice.
       idempotencyKey: createHash("sha256").update(`${input.conversationId}|${tool.name}|${stable(parsed.data)}`).digest("hex").slice(0, 40),
     };

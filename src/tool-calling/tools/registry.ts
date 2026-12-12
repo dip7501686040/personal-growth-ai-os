@@ -7,6 +7,7 @@ import {
   lookupBookingTool,
   rescheduleBookingTool,
 } from "./booking";
+import { cancelOrderTool, listCatalogTool, lookupOrderTool, placeOrderTool, priceOrderTool } from "./orders";
 import type { ToolDef } from "./types";
 
 const ALL: ToolDef<never>[] = [
@@ -17,6 +18,11 @@ const ALL: ToolDef<never>[] = [
   lookupBookingTool,
   rescheduleBookingTool,
   cancelBookingTool,
+  listCatalogTool,
+  priceOrderTool,
+  placeOrderTool,
+  lookupOrderTool,
+  cancelOrderTool,
 ] as unknown as ToolDef<never>[];
 
 const byName = new Map(ALL.map((t) => [t.name, t as unknown as ToolDef]));

@@ -3,13 +3,15 @@ import { notFound } from "next/navigation";
 import { env } from "@/lib/env";
 import { settingsOf } from "@/domain/booking/settings";
 import { WEEKDAY_NAMES } from "@/domain/booking/time";
+import { listAllCatalog } from "@/domain/orders/manage";
+import { listShopAgentDefs } from "@/domain/shops/service";
 import { getWeeklyHours, listAllServices, listClosures } from "@/domain/booking/manage";
 import { ActionForm } from "@/components/shop/action-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { addClosureAction, removeClosureAction, saveHoursAction, saveServiceAction, saveSettingsAction, toggleServiceAction } from "./actions";
+import { addClosureAction, removeClosureAction, saveHoursAction, saveCatalogItemAction, saveServiceAction, saveSettingsAction, toggleCatalogItemAction, toggleServiceAction } from "./actions";
 
 export const metadata = { title: "Shop setup" };
 
@@ -20,7 +22,15 @@ export default async function ShopSettingsPage({ params }: { params: Promise<{ s
   const { access, shop, membership } = await requireShopAccess(slug);
   if (access.role !== "admin" && membership?.role !== "owner") notFound();
 
-  const [services, hours, closures] = await Promise.all([listAllServices(shop.id), getWeeklyHours(shop.id), listClosures(shop.id)]);
+  const agentDefs = await listShopAgentDefs(shop.id);
+  const hasBooking = agentDefs.some((a) => a.id === "booking_agent");
+  const hasOrders = agentDefs.some((a) => a.id === "order_agent");
+  const [services, hours, closures, catalog] = await Promise.all([
+    hasBooking ? listAllServices(shop.id) : [],
+    getWeeklyHours(shop.id),
+    hasBooking ? listClosures(shop.id) : [],
+    hasOrders ? listAllCatalog(shop.id) : [],
+  ]);
   const s = settingsOf(shop);
   const link = `${env.APP_URL.replace(/\/$/, "")}/s/${shop.slug}`;
   const periods = (d: number) => hours.filter((h) => h.weekday === d);
@@ -49,7 +59,7 @@ export default async function ShopSettingsPage({ params }: { params: Promise<{ s
           <CardTitle>Shop details</CardTitle>
         </CardHeader>
         <CardContent>
-          <ActionForm action={saveSettingsAction} slug={shop.slug} label="Save" className="grid gap-4 sm:grid-cols-2">
+          <ActionForm action={saveSettingsAction} slug={shop.slug} label="Save" hidden={{ has_booking: hasBooking ? "1" : "0", has_orders: hasOrders ? "1" : "0" }} className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="name">Shop name</Label>
               <Input id="name" name="name" defaultValue={shop.name} required />
@@ -62,6 +72,8 @@ export default async function ShopSettingsPage({ params }: { params: Promise<{ s
               <Label htmlFor="greeting">Greeting (optional)</Label>
               <Input id="greeting" name="greeting" defaultValue={s.greeting ?? ""} maxLength={300} placeholder="Hi! Welcome to Raju Salon — how can I help?" />
             </div>
+            {hasBooking && (
+              <>
             <div className="flex flex-col gap-2">
               <Label htmlFor="confirmation_mode">New bookings</Label>
               <select id="confirmation_mode" name="confirmation_mode" defaultValue={s.confirmation_mode} className="h-9 rounded-md border bg-background px-3 text-sm">
@@ -73,10 +85,29 @@ export default async function ShopSettingsPage({ params }: { params: Promise<{ s
               <Label htmlFor="cancellation_window_hours">Customers can change or cancel until (hours before)</Label>
               <Input id="cancellation_window_hours" name="cancellation_window_hours" type="number" min={0} max={168} defaultValue={s.cancellation_window_hours} />
             </div>
+              </>
+            )}
+            {hasOrders && (
+              <>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="accepts_delivery">Delivery</Label>
+              <select id="accepts_delivery" name="accepts_delivery" defaultValue={s.accepts_delivery ? "yes" : "no"} className="h-9 rounded-md border bg-background px-3 text-sm">
+                <option value="no">Pickup only</option>
+                <option value="yes">Pickup and delivery</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="minimum_order_amount">Minimum order ({shop.currency}, 0 for none)</Label>
+              <Input id="minimum_order_amount" name="minimum_order_amount" type="number" min={0} step="0.01" defaultValue={s.minimum_order_amount} />
+            </div>
+              </>
+            )}
           </ActionForm>
         </CardContent>
       </Card>
 
+      {hasBooking && (
+        <>
       <Card>
         <CardHeader>
           <CardTitle>Services</CardTitle>
@@ -180,6 +211,55 @@ export default async function ShopSettingsPage({ params }: { params: Promise<{ s
           </ActionForm>
         </CardContent>
       </Card>
+        </>
+      )}
+
+      {hasOrders && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Menu / catalogue</CardTitle>
+            <CardDescription>What customers can order. Mark an item unavailable when it runs out.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-6">
+            {catalog.map((v) => (
+              <div key={v.id} className="flex flex-col gap-2 border-b pb-4 last:border-b-0">
+                <ActionForm action={saveCatalogItemAction} slug={shop.slug} label="Update" size="sm" variant="outline" hidden={{ itemId: v.id }} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+                  <div className="flex flex-col gap-1">
+                    <Label className="text-xs">Name {!v.available && <Badge variant="secondary">unavailable</Badge>}</Label>
+                    <Input name="name" defaultValue={v.name} required />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label className="text-xs">Category</Label>
+                    <Input name="category" defaultValue={v.category ?? ""} maxLength={40} />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <Label className="text-xs">Price ({shop.currency})</Label>
+                    <Input name="price" type="number" min={0} step="0.01" defaultValue={v.priceMinor / 100} required />
+                  </div>
+                </ActionForm>
+                <ActionForm action={toggleCatalogItemAction} slug={shop.slug} label={v.available ? "Mark unavailable" : "Mark available"} pendingLabel="…" size="sm" variant="ghost" hidden={{ itemId: v.id, available: String(!v.available) }} />
+              </div>
+            ))}
+            <div>
+              <p className="mb-2 text-sm font-medium">Add an item</p>
+              <ActionForm action={saveCatalogItemAction} slug={shop.slug} label="Add item" pendingLabel="Adding…" className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs">Name</Label>
+                  <Input name="name" placeholder="Butter croissant" required />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs">Category</Label>
+                  <Input name="category" maxLength={40} placeholder="Bakery" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className="text-xs">Price ({shop.currency})</Label>
+                  <Input name="price" type="number" min={0} step="0.01" required />
+                </div>
+              </ActionForm>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

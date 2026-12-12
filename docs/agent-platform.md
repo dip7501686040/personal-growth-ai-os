@@ -100,3 +100,23 @@ POST /api/shop/<slug>/chat        (Origin must be this app)
 Known limits: the runner is our own loop (not LangGraph); one customer turn costs ~4–5 model calls;
 there is no per-IP rate limit yet (only per chat and per shop); approval is DB state until the
 Workflows milestone replaces it with `waitForEvent`.
+
+## Shop order agent (milestone 3)
+
+Same runtime as the booking agent (`handleCustomerMessage` with `agentId: "order_agent"`), different tools
+(`src/tool-calling/tools/orders.ts`) and domain (`src/domain/orders/`).
+
+- `order_agent` (supervisor: shop info, catalogue) hands off to `order_taker` (list_catalog, price_order,
+  place_order, lookup_order, cancel_order).
+- Prices and totals are always read from `catalog_items` in the database; the model only picks item ids and
+  quantities (1–50, at most 15 lines). Another shop's item id is "unknown". `minimum_order_amount`,
+  `accepts_delivery` and the YAML `max_amount` are enforced in the domain code, not in the prompt.
+- `place_order` creates a `pending` order + an `accept_order` approval (idempotent per conversation+arguments).
+  The owner accepts/declines/marks ready/done on the agent's Data tab; each step that matters posts a message
+  into the customer's chat, and accepting or declining finishes the waiting run.
+- Customers can cancel only while the order is pending (reference + phone); after acceptance they must contact the shop.
+- Delivery address is stored in the order's notes (no separate column yet).
+- A shop with both agents shows a chooser at `/s/<slug>`; each agent has its own conversation per browser
+  (`/s/<slug>/booking`, `/s/<slug>/orders`).
+- The policy guardrail also blocks "I've placed your order" without `place_order`, and "confirmed/accepted" before
+  the shop has actually accepted.

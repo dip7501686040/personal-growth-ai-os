@@ -31,9 +31,18 @@ export type FailCode =
   | "slot_unavailable"
   | "not_found"
   | "not_allowed"
-  | "too_late_to_change";
+  | "too_late_to_change"
+  // orders
+  | "empty_order"
+  | "invalid_quantity"
+  | "unknown_item"
+  | "item_unavailable"
+  | "below_minimum"
+  | "delivery_unavailable"
+  | "address_required"
+  | "over_limit";
 
-const fail = (code: FailCode, message: string): Fail => ({ ok: false, code, message });
+export const fail = (code: FailCode, message: string): Fail => ({ ok: false, code, message });
 
 const ACTIVE = ["pending", "confirmed"] as const;
 
@@ -175,7 +184,7 @@ export async function getAvailability(
 
 /* ───────────────────────── customers ───────────────────────── */
 
-async function upsertCustomer(shopId: string, name: string, phone: string) {
+export async function upsertCustomer(shopId: string, name: string, phone: string) {
   const [existing] = await db
     .select()
     .from(shopCustomers)
@@ -186,7 +195,7 @@ async function upsertCustomer(shopId: string, name: string, phone: string) {
   return created;
 }
 
-function validateCustomer(name: string, phone: string): { name: string; phone: string } | Fail {
+export function validateCustomer(name: string, phone: string): { name: string; phone: string } | Fail {
   const n = name.trim().replace(/\s+/g, " ");
   if (n.length < 2 || n.length > 80) return fail("invalid_customer", "Please give the customer's name.");
   const p = normalizePhone(phone);

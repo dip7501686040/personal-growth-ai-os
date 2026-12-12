@@ -14,7 +14,8 @@ import { actionSchema, FALLBACK_REPLY, runAgentGraph, type ChatTurn, type LlmCal
  * the conversation tables and the run log; the graph itself stays free of persistence.
  */
 
-const AGENT_ID = "booking_agent" as const;
+export type ChatAgentId = "booking_agent" | "order_agent";
+const DEFAULT_AGENT: ChatAgentId = "booking_agent";
 const MAX_MESSAGES_PER_CONVERSATION = 60;
 const MIN_GAP_MS = 1500;
 
@@ -22,14 +23,16 @@ export type ChatResult =
   | { ok: true; reply: string; messageId: string; runId: string; status: "completed" | "waiting_for_approval" | "failed" }
   | { ok: false; code: "empty" | "too_long" | "unavailable" | "rate_limited" | "conversation_full" | "busy"; message: string };
 
-const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+/** One conversation per browser per agent (a shop can run both). The booking key stays as it was. */
+const tokenHash = (token: string, agentId: ChatAgentId = DEFAULT_AGENT) =>
+  createHash("sha256").update(agentId === DEFAULT_AGENT ? token : `${token}:${agentId}`).digest("hex");
 
 /** The real model call: the owner account pays, the run is tagged with the shop. */
-export function defaultLlm(shop: Shop, runId: string, userId: () => Promise<string>): LlmCall {
+export function defaultLlm(shop: Shop, runId: string, userId: () => Promise<string>, agentId: ChatAgentId): LlmCall {
   return async ({ agent, system, prompt }) => {
     const { data } = await runStructured({
       userId: await userId(),
-      agent: AGENT_ID,
+      agent: agentId,
       agentRunId: runId,
       shopId: shop.id,
       schema: actionSchema,
@@ -45,6 +48,8 @@ export function defaultLlm(shop: Shop, runId: string, userId: () => Promise<stri
 }
 
 export interface ChatDeps {
+  /** Which of the shop's agents the customer is talking to. Defaults to the booking agent. */
+  agentId?: ChatAgentId;
   llm?: LlmCall;
   now?: Date;
   /** Tests turn the anti-flood gap off. */
@@ -58,29 +63,30 @@ export async function handleCustomerMessage(
   deps: ChatDeps = {},
 ): Promise<ChatResult> {
   const now = deps.now ?? new Date();
+  const agentId = deps.agentId ?? DEFAULT_AGENT;
   const text = rawText.trim();
   if (!text) return { ok: false, code: "empty", message: "Type a message first." };
   if (text.length > MAX_MESSAGE_CHARS) return { ok: false, code: "too_long", message: `Please keep messages under ${MAX_MESSAGE_CHARS} characters.` };
 
-  const def = getAgent(AGENT_ID);
+  const def = getAgent(agentId);
   if (shop.status !== "active" || !def) return { ok: false, code: "unavailable", message: "This shop's assistant isn't available right now." };
   const [enabled] = await db
     .select({ id: shopAgents.id })
     .from(shopAgents)
-    .where(and(eq(shopAgents.shopId, shop.id), eq(shopAgents.agentId, AGENT_ID), eq(shopAgents.enabled, true)))
+    .where(and(eq(shopAgents.shopId, shop.id), eq(shopAgents.agentId, agentId), eq(shopAgents.enabled, true)))
     .limit(1);
   if (!enabled) return { ok: false, code: "unavailable", message: "This shop's assistant isn't available right now." };
 
-  // Daily cap per shop: one customer (or a script) can't burn the shared model quota.
+  // Daily cap per shop (all its agents): one customer (or a script) can't burn the shared model quota.
   const cap = settingsOf(shop).daily_run_cap;
   const [{ n: runsToday }] = await db
     .select({ n: count() })
     .from(agentRuns)
-    .where(and(eq(agentRuns.shopId, shop.id), eq(agentRuns.agentName, AGENT_ID), gte(agentRuns.createdAt, new Date(Date.now() - 24 * 3600_000))));
+    .where(and(eq(agentRuns.shopId, shop.id), gte(agentRuns.createdAt, new Date(Date.now() - 24 * 3600_000))));
   if (runsToday >= cap) return { ok: false, code: "busy", message: "We're getting a lot of messages today. Please contact the shop directly." };
 
   // Conversation (one per anonymous browser token).
-  const externalId = tokenHash(token);
+  const externalId = tokenHash(token, agentId);
   await db
     .insert(conversations)
     .values({ shopId: shop.id, channel: "web", externalId })
@@ -109,7 +115,7 @@ export async function handleCustomerMessage(
     .values({
       userId: null,
       shopId: shop.id,
-      agentName: AGENT_ID,
+      agentName: agentId,
       status: "running",
       triggerSource: "manual",
       inputSummary: { channel: "web", conversationId: conv.id, chars: text.length },
@@ -147,7 +153,7 @@ export async function handleCustomerMessage(
       runId: run.id,
       history,
       now,
-      llm: deps.llm ?? defaultLlm(shop, run.id, getOwnerUserId),
+      llm: deps.llm ?? defaultLlm(shop, run.id, getOwnerUserId, agentId),
       emit,
     });
     reply = out.reply;
@@ -169,11 +175,11 @@ export async function handleCustomerMessage(
 }
 
 /** What the chat page shows: the whole conversation, or only what is new since a message. */
-export async function listConversation(shop: Shop, token: string, afterMessageId?: string) {
+export async function listConversation(shop: Shop, token: string, afterMessageId?: string, agentId: ChatAgentId = DEFAULT_AGENT) {
   const [conv] = await db
     .select({ id: conversations.id })
     .from(conversations)
-    .where(and(eq(conversations.shopId, shop.id), eq(conversations.channel, "web"), eq(conversations.externalId, tokenHash(token))))
+    .where(and(eq(conversations.shopId, shop.id), eq(conversations.channel, "web"), eq(conversations.externalId, tokenHash(token, agentId))))
     .limit(1);
   if (!conv) return [];
   let since: Date | null = null;

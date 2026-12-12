@@ -28,18 +28,26 @@ export const getShopInfo: ToolDef<Record<string, never>> = {
   description: "The shop's name, opening hours, time zone and booking rules.",
   argsHelp: "{}",
   schema: z.object({}).strict() as z.ZodType<Record<string, never>>,
-  async run({ shop }) {
+  async run({ shop, agentId }) {
     const s = settingsOf(shop);
     const rows = await getWeeklyHours(shop.id);
     const hours: Record<string, string[]> = {};
     for (const r of rows) (hours[WEEKDAY_NAMES[r.weekday]] ??= []).push(`${r.opensAt.slice(0, 5)}-${r.closesAt.slice(0, 5)}`);
+    const common = { name: shop.name, timezone: shop.timezone, currency: shop.currency, opening_hours: Object.keys(hours).length ? hours : "not set" };
+    if (agentId === "order_agent")
+      return {
+        ok: true,
+        data: {
+          ...common,
+          delivery: s.accepts_delivery ? "available (customer gives an address)" : "not available — pickup only",
+          minimum_order: s.minimum_order_amount > 0 ? `${s.minimum_order_amount} ${shop.currency}` : "none",
+          orders_are: "sent to the shop owner, who accepts or rejects them",
+        },
+      };
     return {
       ok: true,
       data: {
-        name: shop.name,
-        timezone: shop.timezone,
-        currency: shop.currency,
-        opening_hours: Object.keys(hours).length ? hours : "not set",
+        ...common,
         cancellation_window_hours: s.cancellation_window_hours,
         bookings_confirmed_by: s.confirmation_mode === "owner" ? "the shop owner (after the customer asks)" : "automatically",
       },

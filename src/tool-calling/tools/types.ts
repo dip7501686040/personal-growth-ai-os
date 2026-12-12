@@ -12,6 +12,10 @@ export type ToolContext = {
   now: Date;
   /** Stable per (conversation, tool, arguments): a retried call can't double-write. */
   idempotencyKey: string;
+  /** The agent whose graph is calling (a shop can have both agents). */
+  agentId: string;
+  /** This tool's limits from the agent's YAML (guardrails.tool_call). */
+  limits?: { max_amount?: number };
 };
 
 export type ToolOutcome = {
@@ -19,7 +23,7 @@ export type ToolOutcome = {
   /** Compact JSON the model reads back. */
   data: Record<string, unknown>;
   /** Set when a write succeeded, so the output guardrail can check the reply's claims. */
-  effect?: "booking_created" | "booking_rescheduled" | "booking_cancelled" | "booking_status";
+  effect?: "booking_created" | "booking_rescheduled" | "booking_cancelled" | "booking_status" | "order_placed" | "order_cancelled" | "order_status";
   /** The write is waiting for the shop owner to approve it. */
   needsApproval?: boolean;
 };

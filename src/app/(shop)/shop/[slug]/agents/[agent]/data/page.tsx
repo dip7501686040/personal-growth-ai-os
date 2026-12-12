@@ -1,9 +1,8 @@
 import { notFound } from "next/navigation";
 import { requireShopAccess } from "@/lib/access";
 import { getShopAgent, listShopBookings, listShopOrders } from "@/domain/shops/service";
-import { fmtDateTime } from "@/lib/format";
 import { localDateString, localTimeString } from "@/domain/booking/time";
-import { BookingActions } from "@/components/shop/booking-actions";
+import { BookingActions, OrderActions } from "@/components/shop/booking-actions";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -67,22 +66,31 @@ export default async function AgentDataPage({ params }: { params: Promise<{ slug
           <TableHead>Items</TableHead>
           <TableHead>Total</TableHead>
           <TableHead>Status</TableHead>
+          <TableHead>Actions</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {rows.map((o) => (
           <TableRow key={o.id}>
-            <TableCell>{fmtDateTime(o.createdAt)}</TableCell>
+            <TableCell>
+              {localDateString(o.createdAt, shop.timezone)} {localTimeString(o.createdAt, shop.timezone)}
+            </TableCell>
             <TableCell>
               {o.customer}
               {o.phone ? <span className="text-muted-foreground"> · {o.phone}</span> : null}
             </TableCell>
-            <TableCell>{o.items}</TableCell>
+            <TableCell className="max-w-xs whitespace-normal">
+              {o.items}
+              {o.notes ? <span className="block text-xs text-muted-foreground">{o.notes}</span> : null}
+            </TableCell>
             <TableCell className="tabular-nums">{money(o.totalMinor, shop.currency)}</TableCell>
             <TableCell>
               <Badge variant="secondary">
                 {o.status} · {o.fulfillment}
               </Badge>
+            </TableCell>
+            <TableCell>
+              <OrderActions slug={shop.slug} orderId={o.id} status={o.status} />
             </TableCell>
           </TableRow>
         ))}

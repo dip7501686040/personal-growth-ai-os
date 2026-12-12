@@ -117,7 +117,8 @@ export async function listShopOrders(shopId: string, limit = 50) {
       totalMinor: orders.totalMinor,
       customer: shopCustomers.name,
       phone: shopCustomers.phone,
-      items: sql<number>`coalesce((select sum(${orderItems.quantity}) from ${orderItems} where ${orderItems.orderId} = ${orders.id}), 0)::int`,
+      notes: orders.notes,
+      items: sql<string>`coalesce((select string_agg(${orderItems.quantity}::text || ' × ' || ${orderItems.nameSnapshot}, ', ' order by ${orderItems.nameSnapshot}) from ${orderItems} where ${orderItems.orderId} = ${orders.id}), '')`,
     })
     .from(orders)
     .innerJoin(shopCustomers, eq(shopCustomers.id, orders.customerId))
