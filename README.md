@@ -37,7 +37,7 @@ Fill `.env.local` from `.env.example`:
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | same |
 | `SUPABASE_SECRET_KEY` | same (server only) |
-| `DATABASE_URL` | Supabase → Database → Connection string → Transaction pooler (port 6543) |
+| `DATABASE_URL` | Supabase → Database → Connection string → Session pooler (port 5432) — not the transaction pooler |
 | `DIRECT_URL` | Session pooler / direct (port 5432), used for migrations — optional |
 | `APP_URL` | `http://localhost:3000` locally; the deployed URL in production |
 

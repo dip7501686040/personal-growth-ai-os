@@ -6,24 +6,30 @@ import * as schema from "./schema";
 
 /**
  * Drizzle client backed by postgres.js, pointed at the Supabase connection
- * pooler via `DATABASE_URL`. Use the **session** pooler (port 5432) in every
- * environment: this app's concurrency is tiny, so transaction-mode
- * multiplexing (port 6543) buys nothing and its cold-start behavior is worse
- * — a query issued while a suspended free-tier project wakes is held for the
- * full 2-minute `statement_timeout` before erroring. `prepare: false` is kept
- * so switching back to the transaction pooler stays a config-only change.
- * A single client is cached across hot reloads in dev.
+ * pooler via `DATABASE_URL`.
+ *
+ * Use the **session** pooler (port 5432) — not the transaction pooler (6543).
+ * Reproduced against Supabase: through 6543 a client hangs as soon as queries
+ * overlap (any `Promise.all` of queries): the second batch never returns and the
+ * wedged connection then blocks every later query, whatever `max` or
+ * `max_pipeline` is. Through 5432, 56 of 56 overlapping queries completed.
+ * `prepare: false` is kept so a future switch to a transaction pooler (or
+ * Hyperdrive) stays a config-only change.
+ *
+ * Node (`next dev`, scripts, tests): one client, cached across hot reloads, a few
+ * connections. Workers: one client per request (see ./request-scope.ts), a
+ * single short-lived connection, because each open client holds a session-pooler
+ * slot and Supabase's free tier has only ~15.
  */
-const clientOptions = {
+const baseOptions = {
   prepare: false,
-  max: 1,
-  // A free-tier Supabase project pauses after inactivity; without this the
-  // singleton keeps a dead socket and every later query hangs behind it.
-  // Recycle idle/old connections so the next query dials a fresh one.
-  idle_timeout: 20,
+  // A free-tier Supabase project pauses after inactivity; without recycling, a
+  // long-lived client keeps a dead socket and every later query hangs behind it.
   max_lifetime: 60 * 20,
   connect_timeout: 15,
 } as const;
+const nodeOptions = { ...baseOptions, max: 3, idle_timeout: 20 } as const;
+const workerOptions = { ...baseOptions, max: 1, idle_timeout: 5 } as const;
 
 const globalForDb = globalThis as unknown as {
   __pgClient?: ReturnType<typeof postgres>;
@@ -35,7 +41,7 @@ type Db = ReturnType<typeof drizzle<typeof schema>>;
 /** Node (scripts, `next dev`, tests): one shared client, cached across hot reloads. */
 function sharedDb(): Db {
   if (!globalForDb.__db) {
-    const client = globalForDb.__pgClient ?? postgres(env.DATABASE_URL, clientOptions);
+    const client = globalForDb.__pgClient ?? postgres(env.DATABASE_URL, nodeOptions);
     if (process.env.NODE_ENV !== "production") globalForDb.__pgClient = client;
     globalForDb.__db = drizzle(client, { schema });
   }
@@ -46,7 +52,7 @@ function sharedDb(): Db {
 function currentDb(): Db {
   const scope = getDbScope();
   if (!scope) return sharedDb();
-  scope.db ??= drizzle(postgres(scope.connectionString, clientOptions), { schema });
+  scope.db ??= drizzle(postgres(scope.connectionString, workerOptions), { schema });
   return scope.db as Db;
 }
 
