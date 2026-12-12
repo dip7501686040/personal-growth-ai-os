@@ -1,0 +1,38 @@
+# Order agent — sold to shops that take orders (restaurant, bakery, grocery…).
+id: order_agent
+name: Order Agent
+description: Chats with a shop's customers, builds an order from the catalog and sends it to the owner.
+version: 1
+role: supervisor
+menu: business
+audience: shop
+ui: { label: Order Agent, slug: orders }
+
+model:
+  provider: gemini
+  model: gemini-2.5-flash
+  temperature: 0.2
+
+graph:
+  subagents: [order_taker]
+
+tools: [get_shop_info, list_catalog]
+skills: [order_policy]
+connectors: []
+
+guardrails:
+  input: [prompt_injection_check, pii_redaction]
+  output: [policy_check]
+
+hitl:
+  require_approval_for: []
+  timeout: 24h
+  on_timeout: reject
+  approver: shop_owner
+
+limits:
+  max_steps: 20
+  max_llm_calls: 8
+  timeout: 5m
+
+shop_config: [greeting, accepts_delivery, minimum_order_amount]

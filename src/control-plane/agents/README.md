@@ -1,12 +1,20 @@
 # Agent definitions (YAML)
 
-One `.yml` file per agent. The control plane loads and validates these before a
-run is ever created; the execution plane turns them into LangGraph graphs and
-enforces the guardrails they declare.
+One `.yml` file per agent; the file name must equal the agent's `id`. The control plane
+validates these (zod schema: `src/control-plane/schema.ts`) before a run is ever created;
+the execution plane turns them into LangGraph graphs and enforces the guardrails they declare.
 
-- Files starting with `_` (like `_template.yml`) are templates and are never loaded.
+- **After editing a YAML file run `pnpm agents:build`.** It validates every file and writes
+  `registry.generated.ts`, which is what the app imports (Workers have no filesystem). A test
+  fails if the generated file is out of date.
 - A supervisor and each of its subagents are separate files — each becomes its own graph.
-- Agents in the `business` menu set `menu: business`; their run and workflow pages
-  are reached from the Business menu.
+  Subagents can't have subagents (graphs stay one level deep) and must belong to a supervisor.
+- `audience: shop` supervisors are **sellable**: the platform admin assigns them to a shop
+  (`shop_agents`), and they then appear in that shop owner's menu with Run log, Workflow and Data.
+- Agents set `menu: business`; their pages hang off the Business menu.
+- `shop_config` lists the settings a shop owner may override for their own copy.
+- `max_amount` guardrails are in the shop's minor currency units (paise/cents).
+- Files starting with `_` and `*.example` files are templates and are never loaded:
+  see `_template.yml.example` for the original draft of every field.
 
-See `_template.yml` for every field, and `docs/agent-platform.md` for the run flow.
+Run flow: `docs/agent-platform.md`.

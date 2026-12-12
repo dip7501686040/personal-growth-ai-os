@@ -1,0 +1,39 @@
+# Booking agent — sold to shops that take appointments (salon, clinic, repair…).
+# Supervisor: talks to the customer, answers questions, hands scheduling to its subagent.
+id: booking_agent
+name: Booking Agent
+description: Chats with a shop's customers and books, moves and cancels appointments.
+version: 1
+role: supervisor
+menu: business
+audience: shop
+ui: { label: Booking Agent, slug: booking }
+
+model:
+  provider: gemini
+  model: gemini-2.5-flash       # swap to a paid model per agent without touching code
+  temperature: 0.2
+
+graph:
+  subagents: [booking_scheduler]
+
+tools: [get_shop_info, list_services]
+skills: [booking_policy]
+connectors: []
+
+guardrails:
+  input: [prompt_injection_check, pii_redaction]
+  output: [policy_check]
+
+hitl:
+  require_approval_for: []      # scheduling is done by the subagent; see booking_scheduler
+  timeout: 24h
+  on_timeout: reject
+  approver: shop_owner
+
+limits:
+  max_steps: 20
+  max_llm_calls: 8
+  timeout: 5m
+
+shop_config: [greeting, confirmation_mode, cancellation_window_hours]

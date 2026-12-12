@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "agents:build": "node --import tsx scripts/build-agents.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
@@ -89,7 +90,8 @@
     "tsx": "^4.23.13",
     "typescript": "^5",
     "vite": "8.3.0",
-    "wrangler": "^4.172.1"
+    "wrangler": "^4.172.1",
+    "yaml": "^2.9.1"
   },
   "packageManager": "pnpm@11.25.0",
   "type": "module"
