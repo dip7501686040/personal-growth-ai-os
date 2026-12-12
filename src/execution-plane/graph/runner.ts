@@ -23,8 +23,10 @@ export const actionSchema = z.object({
   kind: z.enum(["tool", "reply"]),
   /** Tool name when kind = tool. Empty otherwise. */
   tool: z.string(),
-  /** JSON object text with the tool's arguments. "{}" when none. */
-  args_json: z.string(),
+  /** The tool's arguments as a JSON object. {} when none. */
+  args: z.record(z.string(), z.unknown()).optional(),
+  /** Older form: the arguments as JSON text. Still accepted. */
+  args_json: z.string().optional(),
   /** The reply to the customer when kind = reply. Empty otherwise. */
   message: z.string(),
 });
@@ -84,8 +86,8 @@ function protocol(def: AgentDefinition, toolNames: string[], handoffs: AgentDefi
     lines.push(`- ${HANDOFF} {"agent": "${h.id}", "task": string} — ${h.description} Its answer is sent to the customer directly. Put everything it needs in "task" (it also sees the conversation).`);
   return [
     "Respond with one JSON action each turn:",
-    '{"kind": "tool", "tool": <name>, "args_json": "<JSON object as text>", "message": ""} to call a tool, or',
-    '{"kind": "reply", "tool": "", "args_json": "{}", "message": <text for the customer>} to answer.',
+    '{"kind": "tool", "tool": <name>, "args": {<the tool\'s arguments>}, "message": ""} to call a tool, or',
+    '{"kind": "reply", "tool": "", "args": {}, "message": <text for the customer>} to answer.',
     "Tools:",
     lines.length ? lines.join("\n") : "(none)",
     "Call one tool at a time and wait for its result. Reply only when you have what you need.",
@@ -158,7 +160,7 @@ async function runNode(
     // ── a tool call or a handoff ──
     let args: unknown;
     try {
-      args = JSON.parse(action.args_json || "{}");
+      args = action.args ?? JSON.parse(action.args_json || "{}");
     } catch {
       scratch.push(`[${action.tool}] error: args_json is not valid JSON.`);
       continue;
