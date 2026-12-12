@@ -52,7 +52,7 @@ importers:
         version: 9.7.1
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(@cloudflare/workers-types@5.20261207.1)(postgres@3.4.9)
+        version: 0.45.2(@cloudflare/workers-types@5.20261207.1)(@electric-sql/pglite@0.6.3)(postgres@3.4.9)
       google-auth-library:
         specifier: ^11.0.2
         version: 11.0.2(supports-color@10.2.2)
@@ -99,6 +99,9 @@ importers:
       '@cloudflare/vite-plugin':
         specifier: ^2.0.1
         version: 2.0.1(@types/node@20.19.43)(vite@8.3.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))(workerd@1.20261207.1)
+      '@electric-sql/pglite':
+        specifier: ^0.6.3
+        version: 0.6.3
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.3.3
@@ -496,6 +499,9 @@ packages:
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
+
+  '@electric-sql/pglite@0.6.3':
+    resolution: {integrity: sha512-iTCYXXUbH81ZxLZ2A79/pOSpVfPlP2lzxmWSCKTfvI6C6MoXuouHPl/PJwSPbvdq9YzJX+Vqp0SmsmykrUAYOQ==}
 
   '@emnapi/core@1.10.0':
     resolution: {integrity: sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw==}
@@ -5975,6 +5981,8 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
+  '@electric-sql/pglite@0.6.3': {}
+
   '@emnapi/core@1.10.0':
     dependencies:
       '@emnapi/wasi-threads': 1.2.1
@@ -7975,9 +7983,10 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.13
 
-  drizzle-orm@0.45.2(@cloudflare/workers-types@5.20261207.1)(postgres@3.4.9):
+  drizzle-orm@0.45.2(@cloudflare/workers-types@5.20261207.1)(@electric-sql/pglite@0.6.3)(postgres@3.4.9):
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261207.1
+      '@electric-sql/pglite': 0.6.3
       postgres: 3.4.9
 
   dunder-proto@1.0.1:
