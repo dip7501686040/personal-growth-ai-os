@@ -196,3 +196,19 @@ test("a model outage gives the customer a polite reply and a failed run", async 
   const [run] = await c.db.select().from(c.schema.agentRuns).where(c.eq(c.schema.agentRuns.id, r.runId));
   assert.match(run.error ?? "", /exhausted/);
 });
+
+test("a public link resolves only for an active shop with the booking agent on", async () => {
+  const { getPublicShop } = await import("../src/domain/shops/public");
+  const { shop } = await makeShop("Public Salon");
+  const found = await getPublicShop(shop.slug);
+  assert.equal(found?.shop.id, shop.id);
+  assert.match(found!.greeting, /Public Salon/);
+  assert.equal(await getPublicShop("no-such-shop"), null);
+  assert.equal(await getPublicShop("Bad Slug!"), null);
+
+  await c.shopsSvc.setShopAgent(shop.id, "booking_agent", false);
+  assert.equal(await getPublicShop(shop.slug), null);
+  await c.shopsSvc.setShopAgent(shop.id, "booking_agent", true);
+  await c.shopsSvc.setShopStatus(shop.id, "suspended");
+  assert.equal(await getPublicShop(shop.slug), null);
+});

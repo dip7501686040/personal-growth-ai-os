@@ -17,7 +17,8 @@ export const config = {
      * - _next/static, _next/image (build assets)
      * - favicon.ico and common static image files
      * - /api routes (they do their own auth)
+     * - /s/<shop> public customer chat (anonymous; no Supabase session needed)
      */
-    "/((?!_next/static|_next/image|api|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|api|s/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
