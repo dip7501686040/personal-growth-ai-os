@@ -1,15 +1,15 @@
 import type { ReactNode } from "react";
-import { requireUser } from "@/lib/auth";
+import { requirePersonalAppAccess } from "@/lib/access";
 import { isDemoUserId } from "@/lib/demo";
 import { AppNav } from "@/components/app-nav";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const user = await requireUser();
+  const { user, role } = await requirePersonalAppAccess();
   const isDemo = await isDemoUserId(user.id);
 
   return (
     <div className="flex min-h-svh flex-col bg-background md:flex-row">
-      <AppNav email={user.email ?? ""} isDemo={isDemo} />
+      <AppNav email={user.email ?? ""} isDemo={isDemo} isAdmin={role === "admin"} />
       <main className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 md:px-8 md:py-8">
         <div className="mx-auto w-full max-w-5xl">
           {isDemo && (

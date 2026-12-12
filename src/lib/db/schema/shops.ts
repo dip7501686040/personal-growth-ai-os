@@ -92,6 +92,29 @@ export const shopMembers = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Pending owner/staff invites, by email. The person signs in with a magic link
+ * and the invite is claimed on first sign-in (src/lib/shop-invites.ts). This
+ * avoids Supabase's invite email, whose link carries tokens in the URL fragment.
+ */
+export const shopInvites = pgTable(
+  "shop_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shops.id, { onDelete: "cascade" }),
+    /** Stored lower-cased. */
+    email: text("email").notNull(),
+    role: shopRoleEnum("role").notNull().default("owner"),
+    createdAt,
+  },
+  (t) => [
+    unique("shop_invites_shop_email_uq").on(t.shopId, t.email),
+    index("shop_invites_email_idx").on(t.email),
+  ],
+).enableRLS();
+
 /** Which agents a shop has. `agent_id` matches a YAML id in control-plane/agents. */
 export const shopAgents = pgTable(
   "shop_agents",
@@ -349,6 +372,7 @@ export type Shop = typeof shops.$inferSelect;
 export type NewShop = typeof shops.$inferInsert;
 export type ShopMember = typeof shopMembers.$inferSelect;
 export type ShopAgent = typeof shopAgents.$inferSelect;
+export type ShopInvite = typeof shopInvites.$inferSelect;
 export type ShopService = typeof shopServices.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
 export type Order = typeof orders.$inferSelect;

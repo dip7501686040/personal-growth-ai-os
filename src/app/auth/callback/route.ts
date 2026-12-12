@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { safeNextPath } from "@/lib/auth-redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { claimShopInvites } from "@/lib/shop-invites";
 
 /**
  * PKCE callback for the default Supabase magic-link email template
@@ -15,6 +16,9 @@ export async function GET(request: Request) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      const { data } = await supabase.auth.getUser();
+      // Best effort: getAccess() claims again on the next request if this fails.
+      if (data.user) await claimShopInvites(data.user.id, data.user.email).catch(() => 0);
       return NextResponse.redirect(`${origin}${next}`);
     }
   }

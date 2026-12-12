@@ -47,3 +47,27 @@ Anything the Agent Worker imports must be Workers-compatible.
 - Database access from Workers: Hyperdrive + `postgres`/Drizzle (`nodejs_compat`), or the Supabase HTTP API.
 - Business agents' run and workflow pages hang off the Business menu (`src/lib/nav.ts`).
 - `src/lib/llm` stays shared for now; it may move into the execution plane.
+
+## Shops, roles and access (booking + order agents)
+
+Agents sold to local shops are multi-tenant. Tables: `shops`, `shop_members`, `shop_invites`, `shop_agents`
+and the booking/order data (`shop_services`, `bookings`, `catalog_items`, `orders`, …), all keyed by `shop_id`.
+Migrations `0028` (tables) and `0029` (double-booking exclusion constraint, RLS, realtime).
+
+| Role | Who | Sees |
+|---|---|---|
+| `admin` | email in `ALLOWED_EMAILS` | the whole personal app, **Business · Shops & agents**, and any shop at `/shop/<slug>` |
+| `demo` | `DEMO_EMAIL` | the personal app with sample data. Never shops. |
+| `shop` | row in `shop_members` | only `/shop/<their-slug>/…`: Overview + each agent assigned in `shop_agents`, each with Run log / Workflow / Data |
+| `none` | signed in, nothing else | `/no-access` |
+
+- Roles are resolved in `src/lib/access.ts` (`getAccess`, cached per request).
+- `requireUser()` / `requireUserId()` are **personal-app only**: shop owners are redirected, so the personal app's
+  server actions and API routes can't be driven by a shop owner even if they obtain an action id.
+- Shop pages use `requireShopAccess(slug)` (404 for anyone who isn't the admin or a member). Shop data queries
+  (`src/domain/shops/service.ts`) always take `shopId` from that result, never from a request.
+- Admin actions (`business/shops/actions.ts`) each call `requireAdmin()` themselves.
+- **Inviting an owner**: the admin adds their email (`shop_invites`). The owner requests a magic link on `/login`
+  (an invited email may create its account), and the invite becomes a `shop_members` row on first sign-in. Supabase's
+  own invite email isn't used — its link carries tokens in the URL fragment, which the server can't read.
+- The agent definitions that can be sold are the `audience: shop` supervisors in `src/control-plane/agents/`.

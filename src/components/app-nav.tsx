@@ -57,10 +57,19 @@ function UserMenu({ email, isDemo }: { email: string; isDemo: boolean }) {
   );
 }
 
-export function AppNav({ email, isDemo = false }: { email: string; isDemo?: boolean }) {
+export function AppNav({
+  email,
+  isDemo = false,
+  isAdmin = false,
+}: {
+  email: string;
+  isDemo?: boolean;
+  isAdmin?: boolean;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const items = NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin);
 
   // while the drawer is open: lock scroll, close on Escape
   useEffect(() => {
@@ -129,9 +138,12 @@ export function AppNav({ email, isDemo = false }: { email: string; isDemo?: bool
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pb-4">
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
+            // The most specific matching link wins, so /business/shops doesn't also light up /business.
+            const matches = (h: string) => pathname === h || pathname.startsWith(`${h}/`);
             const active =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+              matches(item.href) &&
+              !items.some((o) => o.href.length > item.href.length && matches(o.href));
             return (
               <Link
                 key={item.href}

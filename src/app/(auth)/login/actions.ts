@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { env, isAllowedEmail } from "@/lib/env";
+import { canSignIn, hasPendingInvite } from "@/lib/shop-invites";
 
 const schema = z.object({ email: z.email("Enter a valid email address.") });
 
@@ -34,16 +35,19 @@ export async function requestMagicLink(
 
   // Single-user app: only allowlisted emails get a link, and we never create
   // a new user from the login form.
-  if (!isAllowedEmail(email)) {
+  if (!(await canSignIn(email))) {
     return SENT;
   }
 
+  // A shop owner invited by email has no account yet: create it on their first
+  // magic link. Everyone else must already exist.
+  const invited = !isAllowedEmail(email) && (await hasPendingInvite(email));
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
       emailRedirectTo: `${env.APP_URL}/auth/callback`,
-      shouldCreateUser: false,
+      shouldCreateUser: invited,
     },
   });
 
@@ -73,7 +77,7 @@ export async function requestPasswordReset(
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid email." };
   }
-  if (!isAllowedEmail(parsed.data.email)) return RESET_SENT;
+  if (!(await canSignIn(parsed.data.email))) return RESET_SENT;
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
@@ -102,7 +106,7 @@ export async function signInWithPassword(
   }
 
   // Single-user app: same generic error whether the email is allowlisted or not.
-  if (!isAllowedEmail(parsed.data.email)) return BAD_CREDS;
+  if (!(await canSignIn(parsed.data.email))) return BAD_CREDS;
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
@@ -111,7 +115,7 @@ export async function signInWithPassword(
   });
   if (error) return BAD_CREDS;
 
-  redirect("/dashboard");
+  redirect("/dashboard"); // shop owners are forwarded to their shop by the app layout
 }
 
 /** One-click entry to the read-write demo account — credentials never touch

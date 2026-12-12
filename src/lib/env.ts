@@ -127,3 +127,12 @@ export function isAllowedEmail(email: string): boolean {
   const e = email.trim().toLowerCase();
   return allowedEmails.has(e) || (!!env.DEMO_EMAIL && e === env.DEMO_EMAIL.toLowerCase());
 }
+
+/** The platform admin: an email in ALLOWED_EMAILS (the demo account is not an admin). */
+export function isAdminEmail(email: string | null | undefined): boolean {
+  return !!email && allowedEmails.has(email.trim().toLowerCase());
+}
+
+export function isDemoEmail(email: string | null | undefined): boolean {
+  return !!email && !!env.DEMO_EMAIL && email.trim().toLowerCase() === env.DEMO_EMAIL.toLowerCase();
+}

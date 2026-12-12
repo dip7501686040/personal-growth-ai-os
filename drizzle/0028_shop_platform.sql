@@ -128,6 +128,16 @@ CREATE TABLE "shop_hours" (
 );
 --> statement-breakpoint
 ALTER TABLE "shop_hours" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "shop_invites" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"shop_id" uuid NOT NULL,
+	"email" text NOT NULL,
+	"role" "shop_role" DEFAULT 'owner' NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "shop_invites_shop_email_uq" UNIQUE("shop_id","email")
+);
+--> statement-breakpoint
+ALTER TABLE "shop_invites" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "shop_members" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"shop_id" uuid NOT NULL,
@@ -198,6 +208,7 @@ ALTER TABLE "shop_agents" ADD CONSTRAINT "shop_agents_shop_id_shops_id_fk" FOREI
 ALTER TABLE "shop_closures" ADD CONSTRAINT "shop_closures_shop_id_shops_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."shops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "shop_customers" ADD CONSTRAINT "shop_customers_shop_id_shops_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."shops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "shop_hours" ADD CONSTRAINT "shop_hours_shop_id_shops_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."shops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "shop_invites" ADD CONSTRAINT "shop_invites_shop_id_shops_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."shops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "shop_members" ADD CONSTRAINT "shop_members_shop_id_shops_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."shops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "shop_resources" ADD CONSTRAINT "shop_resources_shop_id_shops_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."shops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "shop_services" ADD CONSTRAINT "shop_services_shop_id_shops_id_fk" FOREIGN KEY ("shop_id") REFERENCES "public"."shops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -213,6 +224,7 @@ CREATE UNIQUE INDEX "orders_shop_idem_idx" ON "orders" USING btree ("shop_id","i
 CREATE INDEX "shop_closures_shop_idx" ON "shop_closures" USING btree ("shop_id","starts_on");--> statement-breakpoint
 CREATE INDEX "shop_customers_shop_phone_idx" ON "shop_customers" USING btree ("shop_id","phone");--> statement-breakpoint
 CREATE INDEX "shop_hours_shop_weekday_idx" ON "shop_hours" USING btree ("shop_id","weekday");--> statement-breakpoint
+CREATE INDEX "shop_invites_email_idx" ON "shop_invites" USING btree ("email");--> statement-breakpoint
 CREATE INDEX "shop_members_user_idx" ON "shop_members" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "shop_resources_shop_idx" ON "shop_resources" USING btree ("shop_id");--> statement-breakpoint
 CREATE INDEX "shop_services_shop_idx" ON "shop_services" USING btree ("shop_id");--> statement-breakpoint
