@@ -1,5 +1,6 @@
 /**
- * Worker entry for the app (referenced by cloudflare.config.ts).
+ * Worker entry for the app (referenced by cloudflare.config.ts). The agent runtime's Cloudflare adapters
+ * (Workflow, Durable Object, dispatcher) live next to it in this folder.
  *
  * - fetch: wraps vinext's handler so every request runs inside a database
  *   scope. Workers can't share a Postgres connection between requests, so each
@@ -9,8 +10,16 @@
  *   in-process with the CRON_SECRET, so the job logic stays in one place.
  */
 import vinext from "vinext/server/fetch-handler";
-import { runWithDbScope } from "../src/lib/db/request-scope";
+import { runWithDbScope } from "../../lib/db/request-scope";
+import { registerCloudflareDispatcher } from "./dispatcher";
 import { jobForSchedule } from "./cron";
+
+// Classes the Worker must export from its entry module (declared in cloudflare.config.ts).
+export { AgentTurnWorkflow } from "./agent-workflow";
+export { ChatChannel } from "./chat-channel";
+
+// Chat turns run as Workflow instances; live hints go through a Durable Object per conversation.
+registerCloudflareDispatcher();
 
 interface Env {
   HYPERDRIVE?: { connectionString: string };

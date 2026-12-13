@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 /**
  * Per-request database scope. On Cloudflare Workers a TCP connection opened
  * while handling one request can't be reused by another ("Cannot perform I/O on
- * behalf of a different request"), so the Worker entry (worker/app.ts) wraps
+ * behalf of a different request"), so the Worker entry (src/execution-plane/worker/app.ts) wraps
  * each request in a scope that carries its own connection string and lazily
  * owns one Drizzle client. Outside a scope (Node scripts, `next dev`) the shared
  * singleton in ./index.ts is used instead.

@@ -1,6 +1,6 @@
 /**
  * Scheduled jobs — the single source of truth, used by cloudflare.config.ts
- * (to register the Cron Triggers) and worker/app.ts (to map a firing trigger
+ * (to register the Cron Triggers) and src/execution-plane/worker/app.ts (to map a firing trigger
  * to its /api/cron/<job> route). Times are UTC. Replaces vercel.json.
  */
 export const CRON_JOBS = [

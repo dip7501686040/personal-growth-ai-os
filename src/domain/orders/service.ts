@@ -72,6 +72,8 @@ export type OrderSummary = {
   id: string;
   ref: string;
   status: typeof orders.$inferSelect.status;
+  /** The agent run that placed it (waiting on the owner while the order is pending). */
+  runId: string | null;
   fulfillment: "pickup" | "delivery";
   totalMinor: number;
   lines: { name: string; quantity: number; lineMinor: number }[];
@@ -83,6 +85,7 @@ async function summaryOf(order: typeof orders.$inferSelect): Promise<OrderSummar
     id: order.id,
     ref: orderRef(order.id),
     status: order.status,
+    runId: order.agentRunId ?? null,
     fulfillment: order.fulfillment,
     totalMinor: order.totalMinor,
     lines: items.map((i) => ({ name: i.nameSnapshot, quantity: i.quantity, lineMinor: i.unitPriceMinor * i.quantity })),

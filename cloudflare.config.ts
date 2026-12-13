@@ -1,5 +1,5 @@
-import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
-import { CRON_JOBS } from "./worker/cron.ts";
+import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/config";
+import { CRON_JOBS } from "./src/execution-plane/worker/cron.ts";
 
 /**
  * Cloudflare Worker config for the app (vinext on Workers).
@@ -53,11 +53,19 @@ const hyperdrive = process.env.HYPERDRIVE_ID
 export default defineConfig({
   worker: defineWorker({
     name: "personal-growth-ai-os",
-    entrypoint: "./worker/app.ts",
+    entrypoint: "./src/execution-plane/worker/app.ts",
     compatibilityDate: "2026-12-10",
     // process.env + node:* modules (crypto, buffer, ...) for Drizzle / postgres / AWS SDK.
     compatibilityFlags: ["nodejs_compat"],
-    // Replaces vercel.json: one Cron Trigger per job (worker/cron.ts).
+    // Durable agent turns (src/execution-plane/worker/agent-workflow.ts). The Worker starts instances through
+    // `exports.AgentTurnWorkflow` — no separate binding is needed for its own Workflow.
+    exports: {
+      default: exports.worker({}),
+      AgentTurnWorkflow: exports.workflow({ name: "agent-turn" }),
+      // Live chat streams (src/execution-plane/worker/chat-channel.ts). Holds no data, so SQLite storage is only the plan default.
+      ChatChannel: exports.durableObject({ storage: "sqlite" }),
+    },
+    // Replaces vercel.json: one Cron Trigger per job (src/execution-plane/worker/cron.ts).
     triggers: CRON_JOBS.map((j) => triggers.scheduled({ schedule: j.schedule })),
     assets: {
       htmlHandling: "none",

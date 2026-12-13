@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { setupTestDb } from "./helpers/db";
+import { reply, scripted, tool } from "./helpers/script";
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
 let c: Ctx;
@@ -124,19 +125,6 @@ test("customers cancel only while pending; the owner's flow posts to the chat", 
   assert.ok(!(await c.omanage.decideOrder(other.shop, o2.id, "cancel")).ok, "another shop's owner can't touch it");
 });
 
-type Action = { kind: "tool" | "reply"; tool: string; args_json: string; message: string };
-const tool = (name: string, args: unknown): Action => ({ kind: "tool", tool: name, args_json: JSON.stringify(args), message: "" });
-const reply = (message: string): Action => ({ kind: "reply", tool: "", args_json: "{}", message });
-function scripted(actions: Action[]) {
-  const asked: { agent: string; prompt: string }[] = [];
-  const llm = async (req: { agent: { id: string }; prompt: string }) => {
-    asked.push({ agent: req.agent.id, prompt: req.prompt });
-    const n = actions.shift();
-    if (!n) throw new Error("script ran out");
-    return n;
-  };
-  return { llm: llm as never, asked };
-}
 const deps = (llm: never) => ({ llm, now: NOW, minGapMs: 0, agentId: "order_agent" as const });
 
 test("an order chat: handoff, price, place, pending run, owner accepts and the customer is told", async () => {

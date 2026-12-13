@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { notifyConversation } from "@/execution-plane/graph/dispatch";
 import { db } from "@/lib/db";
 import { agentRuns, approvals, catalogItems, messages, orders, type Shop } from "@/lib/db/schema";
 import { orderRef } from "./service";
@@ -19,7 +20,8 @@ const TRANSITIONS: Record<OrderDecision, { from: Status[]; to: Status }> = {
 };
 
 /** What the customer is told in their chat when the shop acts. */
-function customerMessage(shop: Shop, d: OrderDecision, ref: string, fulfillment: string): string | null {
+function customerMessage(shop: Shop, d: OrderDecision, ref: string, fulfillment: string, timedOut = false): string | null {
+  if (timedOut) return `Sorry — ${shop.name} didn't get back to you about order ${ref}, so it hasn't been accepted. Please message us if you'd still like it.`;
   switch (d) {
     case "accept":
       return `Good news — ${shop.name} accepted your order ${ref}. We'll let you know when it's ready.`;
@@ -34,7 +36,12 @@ function customerMessage(shop: Shop, d: OrderDecision, ref: string, fulfillment:
   }
 }
 
-export async function decideOrder(shop: Shop, orderId: string, decision: OrderDecision): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function decideOrder(
+  shop: Shop,
+  orderId: string,
+  decision: OrderDecision,
+  opts: { timedOut?: boolean } = {},
+): Promise<{ ok: true; runId: string | null } | { ok: false; message: string }> {
   const t = TRANSITIONS[decision];
   const [o] = await db.select().from(orders).where(and(eq(orders.shopId, shop.id), eq(orders.id, orderId))).limit(1);
   if (!o) return { ok: false, message: "Order not found." };
@@ -60,9 +67,12 @@ export async function decideOrder(shop: Shop, orderId: string, decision: OrderDe
         .where(and(eq(agentRuns.id, o.agentRunId), eq(agentRuns.shopId, shop.id), eq(agentRuns.status, "waiting_for_approval")));
   }
 
-  const text = o.conversationId ? customerMessage(shop, decision, orderRef(o.id), o.fulfillment) : null;
-  if (text && o.conversationId) await db.insert(messages).values({ shopId: shop.id, conversationId: o.conversationId, role: "owner", content: text });
-  return { ok: true };
+  const text = o.conversationId ? customerMessage(shop, decision, orderRef(o.id), o.fulfillment, opts.timedOut) : null;
+  if (text && o.conversationId) {
+    await db.insert(messages).values({ shopId: shop.id, conversationId: o.conversationId, role: "owner", content: text });
+    await notifyConversation(o.conversationId);
+  }
+  return { ok: true, runId: o.agentRunId ?? null };
 }
 
 /* ───────────────────────── catalog ───────────────────────── */

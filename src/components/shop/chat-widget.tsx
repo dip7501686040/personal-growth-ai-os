@@ -11,17 +11,49 @@ export function ChatWidget({ slug, agent, shopName, subtitle, greeting, initial 
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const tokenKey = `sc_${slug}`;
+  // Embedded on another site the browser drops our cookie, so the widget also keeps the chat token itself.
+  const authHeaders = useCallback((): Record<string, string> => {
+    try {
+      const t = localStorage.getItem(tokenKey);
+      return t ? { "x-chat-token": t } : {};
+    } catch {
+      return {};
+    }
+  }, [tokenKey]);
   const lastId = useRef<string | undefined>(initial.at(-1)?.id);
+  // While a message is being sent, `send` does the reading; the background poll would only race it.
+  const sendingRef = useRef(false);
 
   const add = useCallback((incoming: Msg[]) => {
     setMessages((cur) => {
       const seen = new Set(cur.map((m) => m.id));
       const next = incoming.filter((m) => !seen.has(m.id));
-      return next.length ? [...cur, ...next] : cur;
+      if (!next.length) return cur;
+      // The server's copy of a message we showed optimistically replaces it, so it never appears twice.
+      const mine = new Set(next.filter((m) => m.role === "customer").map((m) => m.content));
+      return [...cur.filter((m) => !(m.id.startsWith("local-") && mine.has(m.content))), ...next];
     });
     const last = incoming.at(-1);
     if (last && !last.id.startsWith("local-")) lastId.current = last.id;
+  }, []);
+
+  // Embedded: the server-rendered page had no cookie to read, so load the saved conversation here.
+  useEffect(() => {
+    if (initial.length > 0 || !authHeaders()["x-chat-token"]) return;
+    fetch(`/api/shop/${slug}/chat?agent=${agent}`, { cache: "no-store", headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const all: Msg[] = d?.messages ?? [];
+        if (all.length) {
+          setMessages(all);
+          lastId.current = all.at(-1)?.id;
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -31,9 +63,9 @@ export function ChatWidget({ slug, agent, shopName, subtitle, greeting, initial 
   // Owner decisions ("your booking is confirmed") arrive while the page is open.
   useEffect(() => {
     const tick = async () => {
-      if (document.visibilityState !== "visible" || !lastId.current) return;
+      if (document.visibilityState !== "visible" || !lastId.current || sendingRef.current) return;
       try {
-        const r = await fetch(`/api/shop/${slug}/chat?agent=${agent}&after=${lastId.current}`, { cache: "no-store" });
+        const r = await fetch(`/api/shop/${slug}/chat?agent=${agent}&after=${lastId.current}`, { cache: "no-store", headers: authHeaders() });
         if (r.ok) add((await r.json()).messages ?? []);
       } catch {
         /* offline: try again next tick */
@@ -41,13 +73,51 @@ export function ChatWidget({ slug, agent, shopName, subtitle, greeting, initial 
     };
     const t = setInterval(tick, 6000);
     return () => clearInterval(t);
-  }, [slug, agent, add]);
+  }, [slug, agent, add, authHeaders]);
+
+  /** Reads the chat's server-sent events with fetch (EventSource can't carry the embed's token header). */
+  async function openStream(
+    signal: AbortSignal,
+    onOpen: () => void,
+    onEvent: (e: { type: "sync" | "done" } | { type: "status"; text: string }) => void,
+    onClose: () => void,
+  ) {
+    try {
+      const res = await fetch(`/api/shop/${slug}/chat/stream?agent=${agent}`, { headers: authHeaders(), cache: "no-store", signal });
+      if (!res.ok || !res.body) return;
+      onOpen();
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += value;
+        let i: number;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          const line = buf.slice(0, i).split("\n").find((l) => l.startsWith("data: "));
+          buf = buf.slice(i + 2);
+          if (line) {
+            try {
+              onEvent(JSON.parse(line.slice(6)));
+            } catch {
+              /* ignore a malformed frame */
+            }
+          }
+        }
+      }
+    } catch {
+      /* aborted or offline: the caller keeps polling */
+    } finally {
+      onClose();
+    }
+  }
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const content = text.trim();
     if (!content || sending) return;
     setSending(true);
+    sendingRef.current = true;
     setError(null);
     setText("");
     const local: Msg = { id: `local-${Date.now()}`, role: "customer", content };
@@ -55,30 +125,75 @@ export function ChatWidget({ slug, agent, shopName, subtitle, greeting, initial 
     try {
       const r = await fetch(`/api/shop/${slug}/chat`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...authHeaders() },
         body: JSON.stringify({ message: content, agent }),
       });
       const data = await r.json().catch(() => ({}));
+      if (data.token) {
+        try {
+          localStorage.setItem(tokenKey, data.token);
+        } catch {
+          /* private mode: the cookie still works outside an embed */
+        }
+      }
       if (!r.ok) {
         setMessages((cur) => cur.filter((m) => m.id !== local.id));
         setText(content);
         setError(data.message ?? "Something went wrong. Please try again.");
         return;
       }
-      // Replace the optimistic line with the stored messages (so ids are real).
-      const sync = await fetch(`/api/shop/${slug}/chat?agent=${agent}`, { cache: "no-store" });
-      const all: Msg[] = sync.ok ? ((await sync.json()).messages ?? []) : [];
-      if (all.length) {
-        setMessages(all);
-        lastId.current = all.at(-1)?.id;
-      } else {
-        add([{ id: data.id, role: "agent", content: data.reply }]);
+      // The turn may run in the background (202). Read the stored messages until the agent's reply is the
+      // last one. A live stream (progress text, "reply ready") wakes this loop early; if the stream isn't
+      // available the loop simply polls, so the stream is never required for correctness.
+      const processing = r.status === 202;
+      const readAll = async (): Promise<Msg[]> => {
+        const sync = await fetch(`/api/shop/${slug}/chat?agent=${agent}`, { cache: "no-store", headers: authHeaders() });
+        const all: Msg[] = sync.ok ? ((await sync.json()).messages ?? []) : [];
+        if (all.length) {
+          setMessages(all);
+          lastId.current = all.at(-1)?.id;
+        }
+        return all;
+      };
+      const stop = new AbortController();
+      let live = false;
+      let wake: (() => void) | null = null;
+      if (processing) void openStream(stop.signal, () => (live = true), (ev) => {
+        if (ev.type === "status") setStatus(ev.text);
+        else wake?.();
+      }, () => (live = false));
+      try {
+        const deadline = Date.now() + 90_000;
+        for (;;) {
+          const all = await readAll();
+          const answered = all.length > 0 && all[all.length - 1].role !== "customer";
+          if (!processing || answered) {
+            if (!all.length) add([{ id: data.id, role: "agent", content: data.reply }]);
+            break;
+          }
+          if (Date.now() > deadline) {
+            setError("This is taking longer than usual. Your message was received — the reply will appear here.");
+            break;
+          }
+          // Streaming: check again on the next hint (or every 5 s as a safety net); otherwise poll.
+          await new Promise<void>((res) => {
+            const t = setTimeout(res, live ? 5000 : 1500);
+            wake = () => {
+              clearTimeout(t);
+              res();
+            };
+          });
+        }
+      } finally {
+        stop.abort();
+        setStatus(null);
       }
     } catch {
       setMessages((cur) => cur.filter((m) => m.id !== local.id));
       setText(content);
       setError("Couldn't reach the shop's assistant. Check your connection and try again.");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -96,7 +211,7 @@ export function ChatWidget({ slug, agent, shopName, subtitle, greeting, initial 
             {m.content}
           </Bubble>
         ))}
-        {sending && <p className="text-xs text-muted-foreground">Typing…</p>}
+        {sending && <p className="text-xs text-muted-foreground">{status ?? "Typing…"}</p>}
         <div ref={endRef} />
       </div>
       <form onSubmit={send} className="border-t p-3">

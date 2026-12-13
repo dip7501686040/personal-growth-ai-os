@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { setupTestDb } from "./helpers/db";
+import { reply, scripted, tool } from "./helpers/script";
 
 // The real graph runner, tools, guardrails and persistence on an in-memory Postgres;
 // only the model is scripted.
@@ -29,22 +30,6 @@ async function makeShop(name: string, settings: Record<string, unknown> = {}) {
   const serviceId = await c.manage.saveService(fresh, { name: "Haircut", durationMin: 30, price: 250 });
   await c.shopsSvc.setShopAgent(fresh.id, "booking_agent", true);
   return { shop: fresh, serviceId };
-}
-
-type Action = { kind: "tool" | "reply"; tool: string; args_json: string; message: string };
-const tool = (name: string, args: unknown): Action => ({ kind: "tool", tool: name, args_json: JSON.stringify(args), message: "" });
-const reply = (message: string): Action => ({ kind: "reply", tool: "", args_json: "{}", message });
-
-/** A model that plays back a script and records who was asked and what they saw. */
-function scripted(actions: Action[]) {
-  const asked: { agent: string; prompt: string }[] = [];
-  const llm = async (req: { agent: { id: string }; prompt: string }) => {
-    asked.push({ agent: req.agent.id, prompt: req.prompt });
-    const next = actions.shift();
-    if (!next) throw new Error("script ran out");
-    return next;
-  };
-  return { llm: llm as never, asked };
 }
 
 const deps = (llm: never) => ({ llm, now: NOW, minGapMs: 0 });

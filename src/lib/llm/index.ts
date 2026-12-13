@@ -51,7 +51,7 @@ const sameChoice = (a: ModelChoice, b: ModelChoice) =>
   a.provider === b.provider && a.model === b.model;
 
 /** Optional user override (from agent_model_config) first, then the agent ladder. */
-async function buildLadder(
+export async function buildLadder(
   userId: string,
   agent: AgentName,
   preferred?: ModelChoice,
@@ -142,7 +142,7 @@ export interface RunStructuredResult<T> {
   model: string;
 }
 
-async function logLine(
+export async function logLine(
   runId: string | null | undefined,
   userId: string,
   message: string,
@@ -159,7 +159,7 @@ async function logLine(
   }
 }
 
-async function setRunModel(
+export async function setRunModel(
   runId: string | null | undefined,
   provider: LlmProviderName,
   model: string,

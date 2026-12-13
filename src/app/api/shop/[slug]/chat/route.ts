@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { env } from "@/lib/env";
 import { getPublicShop, pickAgent } from "@/domain/shops/public";
-import { handleCustomerMessage, listConversation, type ChatAgentId } from "@/execution-plane/graph/chat";
+import { submitCustomerMessage, listConversation, type ChatAgentId } from "@/execution-plane/graph/chat";
 
 /**
  * The public chat endpoint for a shop's customers. No login: a customer is an
@@ -24,6 +24,18 @@ function sameOrigin(req: NextRequest): boolean {
 }
 
 const noStore = { "cache-control": "no-store" };
+const TOKEN_RE = /^[A-Za-z0-9-]{32,80}$/;
+
+/**
+ * Who is chatting: the httpOnly cookie, or — when the chat is embedded in another site, where browsers
+ * drop third-party cookies — a token the widget keeps in its own localStorage and sends as a header.
+ */
+async function tokenOf(req: NextRequest, slug: string): Promise<string | undefined> {
+  const fromHeader = req.headers.get("x-chat-token");
+  if (fromHeader && TOKEN_RE.test(fromHeader)) return fromHeader;
+  const fromCookie = (await cookies()).get(cookieName(slug))?.value;
+  return fromCookie && TOKEN_RE.test(fromCookie) ? fromCookie : undefined;
+}
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
@@ -31,7 +43,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
   if (!found) return NextResponse.json({ error: "not_found" }, { status: 404, headers: noStore });
   const def = pickAgent(found, req.nextUrl.searchParams.get("agent"));
   if (!def) return NextResponse.json({ error: "not_found" }, { status: 404, headers: noStore });
-  const token = (await cookies()).get(cookieName(slug))?.value;
+  const token = await tokenOf(req, slug);
   if (!token) return NextResponse.json({ messages: [] }, { headers: noStore });
   const after = req.nextUrl.searchParams.get("after") ?? undefined;
   const rows = await listConversation(found.shop, token, after && /^[0-9a-f-]{36}$/.test(after) ? after : undefined, def.id as ChatAgentId);
@@ -53,20 +65,25 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   const def = pickAgent(found, parsed.data.agent);
   if (!def) return NextResponse.json({ error: "not_found" }, { status: 404, headers: noStore });
 
-  const jar = await cookies();
-  let token = jar.get(cookieName(slug))?.value;
-  const fresh = !token || !/^[A-Za-z0-9-]{32,80}$/.test(token);
-  if (fresh) token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+  let token = await tokenOf(req, slug);
+  const fresh = !token;
+  if (!token) token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
 
-  const result = await handleCustomerMessage(found.shop, token!, parsed.data.message, { agentId: def.id as ChatAgentId });
+  const result = await submitCustomerMessage(found.shop, token, parsed.data.message, { agentId: def.id as ChatAgentId });
   if (!result.ok) {
     const status = result.code === "rate_limited" ? 429 : result.code === "unavailable" ? 503 : 400;
     return NextResponse.json({ error: result.code, message: result.message }, { status, headers: noStore });
   }
 
-  const res = NextResponse.json({ id: result.messageId, reply: result.reply, status: result.status }, { headers: noStore });
+  // A durable executor took the turn: the page polls for the reply.
+  const body2 = {
+    ...("processing" in result ? { status: "processing", runId: result.runId } : { id: result.messageId, reply: result.reply, status: result.status }),
+    // Handed to the widget once, for embedded use (see tokenOf).
+    ...(fresh ? { token } : {}),
+  };
+  const res = NextResponse.json(body2, { status: "processing" in result ? 202 : 200, headers: noStore });
   if (fresh) {
-    res.cookies.set(cookieName(slug), token!, {
+    res.cookies.set(cookieName(slug), token, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",

@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { notifyConversation } from "@/execution-plane/graph/dispatch";
 import { db } from "@/lib/db";
 import {
   agentRuns,
@@ -33,7 +34,8 @@ export async function decideBooking(
   shop: Shop,
   bookingId: string,
   decision: OwnerDecision,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+  opts: { timedOut?: boolean } = {},
+): Promise<{ ok: true; runId: string | null } | { ok: false; message: string }> {
   const t = TRANSITIONS[decision];
   const [b] = await db
     .select()
@@ -69,10 +71,13 @@ export async function decideBooking(
     const text =
       decision === "approve"
         ? `Good news — ${shop.name} confirmed your booking on ${when}. Reference ${bookingRef(b.id)}.`
-        : `Sorry — ${shop.name} couldn't accept your booking on ${when} (reference ${bookingRef(b.id)}). Please message us to find another time.`;
+        : opts.timedOut
+          ? `Sorry — ${shop.name} didn't get back to you about your booking on ${when} (reference ${bookingRef(b.id)}), so it hasn't been confirmed. Please message us to find another time.`
+          : `Sorry — ${shop.name} couldn't accept your booking on ${when} (reference ${bookingRef(b.id)}). Please message us to find another time.`;
     await db.insert(messages).values({ shopId: shop.id, conversationId: b.conversationId, role: "owner", content: text });
+    await notifyConversation(b.conversationId);
   }
-  return { ok: true };
+  return { ok: true, runId: b.agentRunId ?? null };
 }
 
 /* ───────────────────────── services ───────────────────────── */

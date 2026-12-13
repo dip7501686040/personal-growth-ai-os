@@ -15,6 +15,7 @@ import {
   updateShopSettings,
 } from "@/domain/booking/manage";
 import { catalogInputSchema, decideOrder, saveCatalogItem, setItemAvailable } from "@/domain/orders/manage";
+import { notifyOwnerDecision } from "@/execution-plane/graph/dispatch";
 import { isValidTimeZone } from "@/domain/booking/time";
 
 /**
@@ -134,6 +135,7 @@ export async function decideBookingAction(_p: FormState, fd: FormData): Promise<
   const decision = z.enum(["approve", "reject", "cancel", "complete", "no_show"]).safeParse(fd.get("decision"));
   if (!decision.success) return problem("Unknown action.");
   const r = await decideBooking(shop, String(fd.get("bookingId") ?? ""), decision.data);
+  if (r.ok) await notifyOwnerDecision(r.runId);
   revalidatePath(`/shop/${slug}`, "layout");
   return r.ok ? done("Done.") : problem(r.message);
 }
@@ -170,6 +172,7 @@ export async function decideOrderAction(_p: FormState, fd: FormData): Promise<Fo
   const decision = z.enum(["accept", "reject", "preparing", "ready", "complete", "cancel"]).safeParse(fd.get("decision"));
   if (!decision.success) return problem("Unknown action.");
   const r = await decideOrder(shop, String(fd.get("orderId") ?? ""), decision.data);
+  if (r.ok) await notifyOwnerDecision(r.runId);
   revalidatePath(`/shop/${slug}`, "layout");
   return r.ok ? done("Done.") : problem(r.message);
 }

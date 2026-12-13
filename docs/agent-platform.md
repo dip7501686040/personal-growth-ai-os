@@ -27,12 +27,12 @@ Planned, not built yet: `control-plane/{loader,schema,registry}`,
 6. Irreversible tools pause on `step.waitForEvent("approval-<id>")`. The approve/reject action calls `instance.sendEvent(...)`. A timeout throws, so the YAML `on_timeout` is handled in a try/catch.
 7. Every step writes `agent_events`, so the existing run console can follow along.
 
-## Deployment: two Workers
+## Deployment: one Worker (for now)
 
 - **App Worker** — the Next.js app (`src/app`, control plane, domain, the tool-calling code the pages use). Deployed to Cloudflare Workers (Cloudflare lists Pages only for static exports).
-- **Agent Worker** — exports the Workflow class. Entry lives in `src/execution-plane/worker/`, with its own wrangler config. The app binds to it (`workflows` binding with `script_name`).
+- **Agent runtime** — currently lives in the same Worker: the Workflow and Durable Object classes are in `src/execution-plane/worker/` and are exported from `src/execution-plane/worker/app.ts` (the Worker's entry, with the cron schedule in `src/execution-plane/worker/cron.ts`). The app starts them through `ctx.exports`, so no binding is needed. It can be split into its own Worker later without changing the runtime code, because the app only talks to it through `src/execution-plane/graph/dispatch.ts`.
 
-The Agent Worker bundles only what its entry imports. It must never import `execution-plane/legacy` or any
+The Worker bundles what its entry imports, and the agent runtime must stay Workers-safe. It must never import `execution-plane/legacy` or any
 module that uses `node:fs`, `child_process`, headless Chrome or local embeddings — those cannot run on Workers.
 
 ## Dependency direction
@@ -74,6 +74,13 @@ Migrations `0028` (tables) and `0029` (double-booking exclusion constraint, RLS,
 
 ## Shop booking agent (milestone 2)
 
+Agent graphs are LangGraph `StateGraph`s (`src/execution-plane/graph/runner.ts`): `decide ⇄ act → policy`, with each subagent a
+separate graph the supervisor hands off to. State is a list of LangChain messages; the model is a LangChain chat model
+(`ChatGoogle`) with the agent's tools bound, so tools are called natively (`tool_calls`) and a handoff is just another bound tool.
+`src/lib/llm/chat-model.ts` keeps what we had around `runStructured`: the agent's model ladder, the daily free-tier headroom
+check, `withFallbacks` to the next rung, and a callback handler that writes every call to `ai_usage` and the run log.
+Replies are stored as LangChain "stored messages" (JSON) in Workflow steps, which keeps Gemini 3 thought signatures intact.
+
 A customer opens `/s/<shop-slug>` and chats. No login: the browser gets a random httpOnly cookie
 (`sc_<slug>`), and the hash of it keys one `conversations` row.
 
@@ -84,7 +91,7 @@ POST /api/shop/<slug>/chat        (Origin must be this app)
       → agent_runs row (shop_id, no user)  + agent_events (masked phone/email)
       → runAgentGraph              src/execution-plane/graph/runner.ts
           booking_agent (supervisor) ──handoff──▶ booking_scheduler (subagent, relay: direct)
-          each step: model returns one JSON action {tool | reply}; tools run in src/tool-calling/tools
+          each step: the model returns tool calls or text; tools run in src/tool-calling/tools
           guardrails (src/execution-plane/guardrails): injection flag, per-tool call caps,
           policy_check (a reply can't claim a booking/cancel/move no tool did)
       → agent reply stored; run = completed | waiting_for_approval (pending booking) | failed
@@ -97,7 +104,7 @@ POST /api/shop/<slug>/chat        (Origin must be this app)
 - Owners edit services, hours, days off and settings at `/shop/<slug>/settings` (staff can only act on bookings).
 - Tests script the model (`test/shop-chat.test.ts`) and run the real runner, tools and DB.
 
-Known limits: the runner is our own loop (not LangGraph); one customer turn costs ~4–5 model calls;
+Known limits: one customer turn costs ~4–5 model calls;
 there is no per-IP rate limit yet (only per chat and per shop); approval is DB state until the
 Workflows milestone replaces it with `waitForEvent`.
 
@@ -120,3 +127,57 @@ Same runtime as the booking agent (`handleCustomerMessage` with `agentId: "order
   (`/s/<slug>/booking`, `/s/<slug>/orders`).
 - The policy guardrail also blocks "I've placed your order" without `place_order`, and "confirmed/accepted" before
   the shop has actually accepted.
+
+## Durable turns, approval waits and the embeddable chat (milestone 4)
+
+On Cloudflare each customer message runs as one **Workflow instance** (`AgentTurnWorkflow`, `src/execution-plane/worker/agent-workflow.ts`,
+instance id = agent run id). Anywhere else (Node, tests, `next dev`) the same code runs inline in the request.
+
+```
+POST /api/shop/<slug>/chat → submitCustomerMessage
+   prepareTurn   limits, customer message saved, agent_runs row (status running)          (request)
+   dispatcher.start → Workflow instance                                                    (returns 202 "processing")
+        executeTurn   load → [llm-N, tool-N, log-N …] → finalize          every call is a step.do
+        awaitOwnerDecision   if a booking/order is pending: step.waitForEvent("owner-decision",
+                             timeout = hitl.timeout of the agent that asks for approval)
+              owner acts in the app → decideBooking/decideOrder → notifyOwnerDecision → sendEvent
+              timeout → hitl.on_timeout: reject = booking/order rejected, customer told, run closed
+the page then watches GET /api/shop/<slug>/chat/stream (SSE) and reads GET /api/shop/<slug>/chat when a hint arrives;
+without a stream it polls that endpoint every 1.5 s until the agent's reply is the last message
+```
+
+- **Why steps:** a step is stored, retried and replayed instead of re-run, so a restart never calls the model or books
+  twice; and each step has its own CPU budget (10 ms on the free plan), which a whole multi-call turn would not fit in
+  one request. The agent graph (`runner.ts`, a LangGraph `StateGraph`) takes a `step` function; the graph around the steps is deterministic,
+  so a replay re-runs it and every step answers from storage.
+- **One turn at a time per chat:** a second message while the first is still running is answered with "one moment".
+- **Seam:** `src/execution-plane/graph/dispatch.ts` (`setTurnDispatcher`). `src/execution-plane/worker/app.ts` registers the Workflow-backed
+  dispatcher on `globalThis`; without one, `submitCustomerMessage` just runs the turn inline.
+- **Limits to know (free plan):** 100 concurrent Workflow instances per account — a turn waiting on an owner holds one
+  until the owner acts or `hitl.timeout` (booking 12 h, order 2 h) passes — and 1,024 steps per instance (a turn uses ~10–25).
+- `on_timeout: escalate` only logs for now: there is no channel to escalate to until WhatsApp (M5).
+
+### Embedding on a shop's own site
+
+```html
+<script src="https://YOUR-APP/widget.js" data-shop="raju-salon" async></script>
+<!-- data-agent="booking" | "orders" when the shop has both; data-label, data-color optional -->
+```
+
+`public/widget.js` adds a floating button that opens `/s/<slug>` in an iframe. `/s/*` is the only path that may be framed
+by other sites (`next.config.ts`); everything else keeps `frame-ancestors 'self'`. Third-party cookies are blocked inside an
+iframe on another site, so the widget keeps the chat token in its own localStorage and sends it as `x-chat-token`.
+
+### Live updates (SSE)
+
+A Workflow can't answer the request that started it, so progress reaches the browser through a **Durable Object per
+conversation** (`ChatChannel`, `src/execution-plane/worker/chat-channel.ts`, logic in `src/execution-plane/graph/sse-hub.ts`):
+
+- `GET /api/shop/<slug>/chat/stream` forwards to the conversation's object and returns its `text/event-stream`.
+- The Workflow publishes `status` ("Checking availability…") before each tool, then `sync` + `done` when the reply is stored;
+  owner decisions publish `sync` (the owner's message is in the chat).
+- Events are only hints. Message text never travels over the stream; the page reads `GET /chat?after=…` on a hint. So a
+  dropped stream, a missed event or an evicted object never loses a message — the page polls as before.
+- The stream is read with `fetch` (not `EventSource`) so the embed widget can send its `x-chat-token` header. Streams end at
+  `done`, after 3 minutes, or when the client leaves; a 15 s heartbeat keeps proxies from closing idle ones.
+- Only the *finished* reply is sent, not token-by-token: the agent's tool calls come first and its final text is the reply.

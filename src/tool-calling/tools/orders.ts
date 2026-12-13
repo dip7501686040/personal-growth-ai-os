@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cancelOwnOrder, listCatalog, lookupOwnOrder, placeOrder, priceOrder, MAX_LINES, MAX_QTY, type OrderSummary } from "@/domain/orders/service";
+import { notifyOwnerDecision } from "@/execution-plane/graph/dispatch";
 import type { ToolDef, ToolOutcome } from "./types";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -111,6 +112,8 @@ export const cancelOrderTool: ToolDef<z.infer<typeof refArgs>> = {
   async run({ shop }, a) {
     const r = await cancelOwnOrder(shop, a.reference, a.phone);
     if (!r.ok) return failure(r);
+    // The run that placed it was waiting on the owner; it no longer needs to.
+    await notifyOwnerDecision(r.order.runId);
     return { ok: true, effect: "order_cancelled", data: orderData(r.order, shop.currency) };
   },
 };

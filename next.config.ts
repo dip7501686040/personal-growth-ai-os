@@ -29,9 +29,26 @@ const securityHeaders = [
   },
 ];
 
+/**
+ * The public shop chat (/s/<shop>) is built to be embedded on a shop's own website through
+ * public/widget.js, so it may be framed by any site. It is a customer chat with no login and no
+ * app data, so there is nothing to clickjack; everything else keeps the strict headers above.
+ */
+const embeddableHeaders = securityHeaders
+  .filter((h) => h.key !== "X-Frame-Options")
+  .map((h) =>
+    h.key === "Content-Security-Policy"
+      ? { ...h, value: "frame-ancestors *; base-uri 'self'; form-action 'self'; object-src 'none'" }
+      : h,
+  );
+
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      // Every path except /s/...
+      { source: "/((?!s/).*)", headers: securityHeaders },
+      { source: "/s/:path*", headers: embeddableHeaders },
+    ];
   },
 };
 

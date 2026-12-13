@@ -16,7 +16,7 @@ See [`docs/system-design.md`](docs/system-design.md) and
 - Drizzle ORM
 - Zod
 - Gemini + OpenAI behind an `LLMProvider` abstraction (Phase 3+)
-- Cloudflare Workers (vinext) + Cron Triggers — see `worker/` and `cloudflare.config.ts`
+- Cloudflare Workers (vinext) + Cron Triggers — see `src/execution-plane/worker/` and `cloudflare.config.ts`
 
 ## Local setup
 

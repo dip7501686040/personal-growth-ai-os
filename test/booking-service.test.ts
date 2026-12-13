@@ -137,12 +137,12 @@ test("the owner approves or rejects; the customer's chat gets a message", async 
   const conv = (await c.db.insert(c.schema.conversations).values({ shopId: shop.id, externalId: "tok", channel: "web" }).returning())[0];
   const r = await c.svc.createBooking(shop, { serviceId, date: MON, time: "10:00", ...who, conversationId: conv.id }, NOW);
   assert.ok(r.ok);
-  assert.deepEqual(await c.manage.decideBooking(shop, r.booking.id, "approve"), { ok: true });
+  assert.deepEqual(await c.manage.decideBooking(shop, r.booking.id, "approve"), { ok: true, runId: null });
   assert.equal((await c.svc.getBookingForShop(shop.id, r.booking.id))!.status, "confirmed");
   const msgs = await c.db.select().from(c.schema.messages);
   assert.ok(msgs.some((m) => m.conversationId === conv.id && m.role === "owner" && /confirmed/.test(m.content)));
   assert.equal((await c.manage.decideBooking(shop, r.booking.id, "approve")).ok, false, "can't approve twice");
-  assert.deepEqual(await c.manage.decideBooking(shop, r.booking.id, "complete"), { ok: true });
+  assert.deepEqual(await c.manage.decideBooking(shop, r.booking.id, "complete"), { ok: true, runId: null });
 });
 
 test("an owner can't act on another shop's booking", async () => {
