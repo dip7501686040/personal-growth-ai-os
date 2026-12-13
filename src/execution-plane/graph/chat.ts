@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { getAgent } from "@/control-plane/registry";
-import { settingsOf } from "@/domain/booking/settings";
 import { db } from "@/lib/db";
 import { agentEvents, agentRuns, conversations, messages, shopAgents, shops, type Shop } from "@/lib/db/schema";
 import { getShopModel } from "@/lib/llm/chat-model";
+import { LlmError } from "@/lib/llm/types";
+import { bump } from "@/domain/usage/meter";
+import { callBudgetExhausted, checkNewTurn } from "@/domain/usage/quota";
+import { MAX_TURNS_PER_VISITOR_PER_DAY, bumpVisitor, visitorTurnsToday } from "@/domain/usage/guards";
 import { getOwnerUserId } from "@/lib/owner";
 import { MAX_MESSAGE_CHARS } from "../guardrails";
 import { getTurnDispatcher, notifyConversation, type ChatAgentId, type TurnParams } from "./dispatch";
@@ -33,6 +36,8 @@ const tokenHash = (token: string, agentId: ChatAgentId = DEFAULT_AGENT) =>
 /** The real model call: a LangChain chat model with the agent's tools bound. The owner account pays, the run is tagged with the shop. */
 export function defaultLlm(shop: Shop, runId: string, userId: () => Promise<string>, agentId: ChatAgentId): LlmCall {
   return async ({ agent, messages, tools }) => {
+    // A runaway turn can't spend past the shop's allowance (it may finish a little over, see CALL_GRACE).
+    if (await callBudgetExhausted(shop.id)) throw new LlmError("This shop's daily AI allowance is used up", "gemini");
     const model = await getShopModel({
       userId: await userId(),
       agent: agentId,
@@ -53,6 +58,8 @@ export interface ChatDeps {
   now?: Date;
   /** Tests turn the anti-flood gap off. */
   minGapMs?: number;
+  /** Hashed address of the caller (see visitorHash); one visitor can start only so many turns a day in a shop. */
+  visitor?: string;
 }
 
 type Prepared = { ok: true; params: TurnParams } | Extract<ChatResult, { ok: false }>;
@@ -74,13 +81,19 @@ export async function prepareTurn(shop: Shop, token: string, rawText: string, de
     .limit(1);
   if (!enabled) return { ok: false, code: "unavailable", message: "This shop's assistant isn't available right now." };
 
-  // Daily cap per shop (all its agents): one customer (or a script) can't burn the shared model quota.
-  const cap = settingsOf(shop).daily_run_cap;
-  const [{ n: runsToday }] = await db
-    .select({ n: count() })
-    .from(agentRuns)
-    .where(and(eq(agentRuns.shopId, shop.id), gte(agentRuns.createdAt, new Date(Date.now() - 24 * 3600_000))));
-  if (runsToday >= cap) return { ok: false, code: "busy", message: "We're getting a lot of messages today. Please contact the shop directly." };
+  // One visitor can't spend the shop's whole allowance.
+  if (deps.visitor && (await visitorTurnsToday(shop.id, deps.visitor, now)) >= MAX_TURNS_PER_VISITOR_PER_DAY) {
+    await bump(shop.id, { refused: 1 }, now);
+    return { ok: false, code: "rate_limited", message: "You've sent a lot of messages today. Please contact the shop directly." };
+  }
+
+  // The shop's daily allowance and the platform's free-tier pool: one customer (or a script) can't burn
+  // everyone's quota. Refusing here, before anything is stored, also keeps a Workflow from starting.
+  const refusal = await checkNewTurn(shop.id, agentId, now);
+  if (refusal) {
+    await bump(shop.id, { refused: 1 }, now);
+    return { ok: false, code: "busy", message: refusal.message };
+  }
 
   // Conversation (one per anonymous browser token).
   const externalId = tokenHash(token, agentId);
@@ -133,6 +146,8 @@ export async function prepareTurn(shop: Shop, token: string, rawText: string, de
       startedAt: new Date(),
     })
     .returning({ id: agentRuns.id });
+  await bump(shop.id, { messages: 1, runs: 1 }, now);
+  if (deps.visitor) await bumpVisitor(shop.id, deps.visitor, now);
 
   return { ok: true, params: { shopId: shop.id, agentId, conversationId: conv.id, runId: run.id, nowIso: now.toISOString() } };
 }
@@ -241,6 +256,7 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
         .returning({ id: messages.id });
     }
     await db.update(agentRuns).set({ status, error, result, finishedAt: new Date() }).where(eq(agentRuns.id, params.runId));
+    if (status === "failed") await bump(params.shopId, { failed_runs: 1 }, new Date(params.nowIso));
     await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, params.conversationId));
     return id;
   });
@@ -320,4 +336,21 @@ export async function conversationIdFor(shop: Shop, token: string, agentId: Chat
     .where(and(eq(conversations.shopId, shop.id), eq(conversations.channel, "web"), eq(conversations.externalId, tokenHash(token, agentId))))
     .limit(1);
   return conv?.id ?? null;
+}
+
+/** Is a turn for this conversation running right now? Live streams are only worth opening while one is. */
+export async function turnInFlight(shopId: string, conversationId: string): Promise<boolean> {
+  const [run] = await db
+    .select({ id: agentRuns.id })
+    .from(agentRuns)
+    .where(
+      and(
+        eq(agentRuns.shopId, shopId),
+        eq(agentRuns.status, "running"),
+        gte(agentRuns.createdAt, new Date(Date.now() - IN_FLIGHT_MS)),
+        sql`${agentRuns.inputSummary}->>'conversationId' = ${conversationId}`,
+      ),
+    )
+    .limit(1);
+  return !!run;
 }

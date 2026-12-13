@@ -12,6 +12,7 @@ import { backfillEntityEmbeddings, getEntityWatermark } from "@/domain/knowledge
 import { mapDocument } from "@/domain/knowledge/mapping";
 import { drainContextEvents } from "@/domain/ingestion/refresh";
 import { resetDemoData } from "@/domain/demo/reset";
+import { purgeOldData } from "@/domain/usage/retention";
 
 export const maxDuration = 60;
 
@@ -27,7 +28,7 @@ function isValidCronAuth(header: string | null, secret: string | undefined): boo
  * job name → handler.
  *
  * Scheduled (see src/execution-plane/worker/cron.ts): `daily-learning`, `morning-briefing`,
- * `demo-reset`.
+ * `demo-reset`, `cleanup`.
  *
  * `knowledge-refresh` / `knowledge-map` are kept here but **no longer
  * scheduled** — Phase 1 of the skill-graph-manager plan retired every
@@ -63,6 +64,11 @@ const JOBS: Record<string, (userId: string) => Promise<{ id: string; status: str
       if (!demoUserId) return { id: "-", status: "skipped — no demo user configured" };
       await resetDemoData(demoUserId);
       return { id: demoUserId, status: "reset" };
+    },
+    // Trims old chats, run logs and counters so the free database never fills up (see domain/usage/retention.ts).
+    cleanup: async () => {
+      const r = await purgeOldData();
+      return { id: "-", status: `removed ${r.chats} idle chat(s), ${r.events} log line(s), ${r.runs} old run(s), ${r.usageRows} counter row(s)` };
     },
     // ── unscheduled: manual knowledge stop-gap until Phase 6's resyncKnowledge ──
     "knowledge-refresh": async (userId) => {

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/access";
 import { listAllShops } from "@/domain/shops/service";
+import { platformHealth } from "@/domain/usage/platform";
+import { usageTodayForShops } from "@/domain/usage/meter";
 import { CreateShopForm } from "@/components/shop/create-shop-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +12,8 @@ export const metadata = { title: "Shops & agents" };
 export default async function ShopsPage() {
   await requireAdmin();
   const all = await listAllShops();
+  const [health, callsToday] = await Promise.all([platformHealth(), usageTodayForShops(all.map((s) => s.id), "ai_calls")]);
+  const { pool } = health;
 
   return (
     <div className="flex flex-col gap-6">
@@ -19,6 +23,38 @@ export default async function ShopsPage() {
           Each shop gets its own chat link, its own agents and its own owner login. Shop owners only ever
           see their own shop.
         </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        {pool && (
+          <Card>
+            <CardHeader>
+              <CardDescription>Shared free AI pool today ({pool.model})</CardDescription>
+              <CardTitle className="text-2xl tabular-nums">
+                {pool.used} <span className="text-base font-normal text-muted-foreground">of {pool.limit}</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">New customer chats stop at {pool.stopAt}.</CardContent>
+          </Card>
+        )}
+        <Card>
+          <CardHeader>
+            <CardDescription>Workflow instances in use</CardDescription>
+            <CardTitle className="text-2xl tabular-nums">
+              {health.slots.used} <span className="text-base font-normal text-muted-foreground">of {health.slots.limit}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">New chats stop at {health.slots.stopAt}. Each waiting booking holds one.</CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardDescription>Database size</CardDescription>
+            <CardTitle className="text-2xl tabular-nums">
+              {(health.db.bytes / 1024 / 1024).toFixed(0)} MB <span className="text-base font-normal text-muted-foreground">of 500 ({health.db.pct}%)</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">Old chats and logs are trimmed every night.</CardContent>
+        </Card>
       </div>
 
       <Card>
@@ -42,7 +78,7 @@ export default async function ShopsPage() {
             <p className="mt-1 text-sm text-muted-foreground">
               /s/{s.slug} · {s.agents.length ? s.agents.join(", ") : "no agents"} · {s.members} member
               {s.members === 1 ? "" : "s"}
-              {s.invites > 0 ? ` · ${s.invites} invited` : ""}
+              {s.invites > 0 ? ` · ${s.invites} invited` : ""} · {callsToday.get(s.id) ?? 0} AI calls today
             </p>
           </Link>
         ))}

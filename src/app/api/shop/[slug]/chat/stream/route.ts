@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { getPublicShop, pickAgent } from "@/domain/shops/public";
-import { conversationIdFor, type ChatAgentId } from "@/execution-plane/graph/chat";
+import { conversationIdFor, turnInFlight, type ChatAgentId } from "@/execution-plane/graph/chat";
 import { getTurnDispatcher } from "@/execution-plane/graph/dispatch";
+import { bump } from "@/domain/usage/meter";
 
 /**
  * Live hints for one chat ("fetch what's new", "checking availability…", "turn finished") as server-sent
@@ -33,5 +34,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
   const conversationId = await conversationIdFor(found.shop, token, def.id as ChatAgentId);
   if (!conversationId) return NextResponse.json({ error: "no_conversation" }, { status: 404, headers: noStore });
 
+  // A stream is only for following a running turn. With none running there is nothing to watch, and an idle
+  // stream would hold a Durable Object awake (and its free-plan duration allowance) for nothing.
+  if (!(await turnInFlight(found.shop.id, conversationId))) return NextResponse.json({ error: "no_turn" }, { status: 404, headers: noStore });
+  await bump(found.shop.id, { streams: 1 });
   return getTurnDispatcher()!.subscribe!(conversationId, req.signal);
 }

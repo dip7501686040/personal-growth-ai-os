@@ -1,5 +1,8 @@
+import { resolve } from "node:path";
 import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/config";
 import { CRON_JOBS } from "./src/execution-plane/worker/cron.ts";
+import { RULES, bindingName, type RuleName } from "./src/lib/ratelimit/rules.ts";
+import { runWorkerFirst } from "./src/execution-plane/worker/worker-first.ts";
 
 /**
  * Cloudflare Worker config for the app (vinext on Workers).
@@ -50,6 +53,18 @@ const hyperdrive = process.env.HYPERDRIVE_ID
     }
   : {};
 
+// One Workers Rate Limiting binding per rule in src/lib/ratelimit/rules.ts (RL_CHAT_POST, ...). The Worker falls
+// back to a per-isolate counter if a binding is missing. If a deploy rejects them, redeploy with CF_RATELIMIT=off.
+const rateLimits =
+  process.env.CF_RATELIMIT === "off"
+    ? {}
+    : Object.fromEntries(
+        (Object.keys(RULES) as RuleName[]).map((rule, i) => [
+          bindingName(rule),
+          bindings.rateLimit({ namespace: String(7100 + i), simple: { limit: RULES[rule].limit, period: RULES[rule].period } }),
+        ]),
+      );
+
 export default defineConfig({
   worker: defineWorker({
     name: "personal-growth-ai-os",
@@ -70,7 +85,10 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      // Only the app's own routes start the Worker (src/execution-plane/worker/worker-first.ts). Static files and
+      // every other path are answered by assets: free, unlimited, and not counted toward the Free plan's
+      // 100,000 Worker requests a day — so scanner and bot noise on random URLs costs nothing.
+      runWorkerFirst: runWorkerFirst(resolve("src/app")),
     },
     env: {
       ASSETS: bindings.assets(),
@@ -79,6 +97,7 @@ export default defineConfig({
       // Pinning the id stops `cf deploy` trying to create it again.
       VINEXT_KV_CACHE: bindings.kv({ id: "0aacf4b0a9a54e2292a7b01141753bf0" }),
       ...hyperdrive,
+      ...rateLimits,
 
       // core
       DATABASE_URL: secret(),

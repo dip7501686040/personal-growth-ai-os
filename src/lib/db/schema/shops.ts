@@ -6,7 +6,9 @@ import {
   integer,
   jsonb,
   pgEnum,
+  bigint,
   pgTable,
+  primaryKey,
   smallint,
   text,
   time,
@@ -376,3 +378,33 @@ export type ShopInvite = typeof shopInvites.$inferSelect;
 export type ShopService = typeof shopServices.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
 export type Order = typeof orders.$inferSelect;
+
+/**
+ * What each shop has used, per day and metric (messages, runs, ai_calls, input_tokens, output_tokens, streams,
+ * blocked, failed_runs, model_fallbacks). `day` is the quota day (America/Los_Angeles, when Gemini's free
+ * tier resets). Incremented by src/domain/usage/meter.ts; read by the owner's Usage page.
+ */
+export const shopUsageDaily = pgTable(
+  "shop_usage_daily",
+  {
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shops.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    metric: text("metric").notNull(),
+    count: bigint("count", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.shopId, t.day, t.metric] })],
+).enableRLS();
+
+/** Per-shop allowances set by the platform admin. A shop without a row gets the defaults in src/domain/usage/limits.ts. */
+export const shopLimits = pgTable("shop_limits", {
+  shopId: uuid("shop_id")
+    .primaryKey()
+    .references(() => shops.id, { onDelete: "cascade" }),
+  /** Model calls per quota day (one customer turn is about 6). */
+  aiCallsPerDay: integer("ai_calls_per_day").notNull().default(100),
+  /** Customer turns (agent runs) per quota day. */
+  runsPerDay: integer("runs_per_day").notNull().default(150),
+  updatedAt,
+}).enableRLS();

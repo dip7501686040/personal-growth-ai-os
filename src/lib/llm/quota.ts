@@ -2,6 +2,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiUsage } from "@/lib/db/schema";
 import type { ModelChoice } from "./models";
+import { quotaDayStart } from "./quota-day";
 
 const num = (v: string | undefined, d: number) => {
   const n = Number(v);
@@ -92,9 +93,8 @@ export function geminiLimitsFor(model: string) {
   return GEMINI_LIMITS[model] ?? GEMINI_FALLBACK;
 }
 
-async function geminiRequestsToday(userId: string): Promise<number> {
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
+export async function geminiRequestsToday(userId: string): Promise<number> {
+  const start = quotaDayStart();
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(aiUsage)

@@ -14,7 +14,10 @@ async function setup() {
   const { pg, db, schema } = await setupTestDb();
   await pg.exec(`insert into auth.users(id, email) values ('${USER}', 'owner@example.com') on conflict do nothing`);
   const cm = await import("../src/lib/llm/chat-model");
-  return { pg, db, schema, cm };
+  const meter = await import("../src/domain/usage/meter");
+  const shopsSvc = await import("../src/domain/shops/service");
+  const shop = await shopsSvc.createShop({ name: "Ledger Shop" });
+  return { pg, db, schema, cm, meter, shop };
 }
 before(async () => { c = await setup(); });
 after(async () => { await c.pg.close(); });
@@ -64,4 +67,18 @@ test("a failing rung falls back to the next one", async () => {
 
 test("with no usable provider it says so instead of calling anything", async () => {
   await assert.rejects(c.cm.getShopModel({ ...base, factory: () => null }), /No AI provider is available/);
+});
+
+test("a shop's calls are attributed to it in the ledger and its counters; fallbacks are counted", async () => {
+  let n = 0;
+  const model = await c.cm.getShopModel({
+    ...base,
+    shopId: c.shop.id,
+    factory: (choice, o) => (n++ === 0 ? new FakeChat(`first:${choice.model}`, o.callbacks, true) : new FakeChat(`next:${choice.model}`, o.callbacks)),
+  });
+  await model.invoke([new HumanMessage("hi")]);
+  const rows = await c.db.select().from(c.schema.aiUsage);
+  assert.equal(rows.filter((r) => r.shopId === c.shop.id).length, 1);
+  const today = await c.meter.usageToday(c.shop.id);
+  assert.deepEqual([today.ai_calls, today.input_tokens, today.output_tokens, today.model_fallbacks], [1, 11, 3, 1]);
 });

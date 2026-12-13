@@ -179,5 +179,33 @@ conversation** (`ChatChannel`, `src/execution-plane/worker/chat-channel.ts`, log
 - Events are only hints. Message text never travels over the stream; the page reads `GET /chat?after=…` on a hint. So a
   dropped stream, a missed event or an evicted object never loses a message — the page polls as before.
 - The stream is read with `fetch` (not `EventSource`) so the embed widget can send its `x-chat-token` header. Streams end at
-  `done`, after 3 minutes, or when the client leaves; a 15 s heartbeat keeps proxies from closing idle ones.
+  `done`, after 2 minutes, or when the client leaves; a 15 s heartbeat keeps proxies from closing idle ones.
 - Only the *finished* reply is sent, not token-by-token: the agent's tool calls come first and its final text is the reply.
+
+## Usage, free-tier allowances and rate limits
+
+**Two kinds of limit, on purpose.** Rate limits stop bursts and abuse and are approximate; allowances are exact daily budgets kept in the database.
+
+- **Rate limits** (`src/lib/ratelimit`). One table of rules (`rules.ts`) covers every public or open route: chat send/read/stream,
+  the `/s/<slug>` page, `/api/public/*`, `/api/media-files/*`, and sign-in/reset. Each rule is a Cloudflare Workers Rate Limiting binding
+  (`RL_<RULE>`, declared in `cloudflare.config.ts` from the same table). The Worker entry checks them before any page, database or model
+  work and answers `429` with `Retry-After`. Bindings count per Cloudflare location and the period is 10 or 60 s, so they are burst
+  control only. Without a binding (local, tests, `CF_RATELIMIT=off`) a per-isolate in-memory counter is used. A limiter that errors lets
+  the request through. Blocked requests for a shop are tallied (max one DB write per shop per 10 s) for its Usage page.
+- **Allowances** (`src/domain/usage`). `shop_usage_daily` counts, per shop and *quota day*, messages, runs, `ai_calls`, tokens, streams,
+  blocked/refused requests, failed runs and fallback-model calls. The quota day is the America/Los_Angeles day, when Gemini's free tier
+  resets (`src/lib/llm/quota-day.ts`). `shop_limits` holds each shop's allowance (default 100 AI calls and 150 turns a day; the admin edits
+  it on the shop's admin page). `checkNewTurn` runs in `prepareTurn`, before anything is stored or a Workflow starts, and refuses when the
+  shop's allowance is spent or when the platform's pool for the agents' model is 90% used (the last 10% is kept for the cron jobs and the
+  owner). A turn already running may finish up to 12 calls past the allowance, not further. There is no paid fallback model, so a refusal
+  never costs money; the customer is told to contact the shop.
+- **Ledger.** Every model call goes through `LedgerHandler` (`src/lib/llm/chat-model.ts`), which writes `ai_usage` (now with `shop_id`),
+  the run log and the shop's counters.
+- **Owner view.** `/shop/<slug>/usage`: today's AI calls and messages against the allowance, a 7-day chart, 30-day totals, health counters
+  and per-agent runs. Owners never see platform-wide numbers, only whether chats are currently closed. The admin sees the shared pool on
+  `/business/shops` and the allowance editor on each shop.
+- **Not metered:** Workflow steps and Durable Object time can't be attributed to a shop from inside the app; the Cloudflare dashboard has
+  the account totals.
+
+More on what protects each free-tier limit, and the one thing the app cannot protect (the 100,000 Worker requests a day): see
+[abuse-protection.md](abuse-protection.md).

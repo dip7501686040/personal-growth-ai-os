@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { env } from "@/lib/env";
 import { getPublicShop, pickAgent } from "@/domain/shops/public";
+import { clientIp } from "@/lib/ratelimit/guard";
+import { visitorHash } from "@/domain/usage/guards";
 import { submitCustomerMessage, listConversation, type ChatAgentId } from "@/execution-plane/graph/chat";
 
 /**
@@ -69,7 +71,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   const fresh = !token;
   if (!token) token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
 
-  const result = await submitCustomerMessage(found.shop, token, parsed.data.message, { agentId: def.id as ChatAgentId });
+  const result = await submitCustomerMessage(found.shop, token, parsed.data.message, { agentId: def.id as ChatAgentId, visitor: visitorHash(clientIp(req)) });
   if (!result.ok) {
     const status = result.code === "rate_limited" ? 429 : result.code === "unavailable" ? 503 : 400;
     return NextResponse.json({ error: result.code, message: result.message }, { status, headers: noStore });

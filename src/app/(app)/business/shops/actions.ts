@@ -15,6 +15,7 @@ import {
   setShopAgent,
   setShopStatus,
 } from "@/domain/shops/service";
+import { setShopLimits } from "@/domain/usage/limits";
 
 /**
  * Platform-admin actions. Server actions are callable directly, so each one
@@ -98,4 +99,17 @@ export async function setStatusAction(formData: FormData): Promise<void> {
   const status = z.enum(["active", "suspended"]).parse(formData.get("status"));
   await setShopStatus(shop.id, status);
   revalidatePath(`/business/shops/${shop.slug}`);
+}
+
+export async function setLimitsAction(formData: FormData): Promise<void> {
+  const shop = await adminShop(formData);
+  const v = z
+    .object({
+      aiCallsPerDay: z.coerce.number().int().min(0).max(100_000),
+      runsPerDay: z.coerce.number().int().min(0).max(100_000),
+    })
+    .parse({ aiCallsPerDay: formData.get("aiCallsPerDay"), runsPerDay: formData.get("runsPerDay") });
+  await setShopLimits(shop.id, v);
+  revalidatePath(`/business/shops/${shop.slug}`);
+  revalidatePath(`/shop/${shop.slug}/usage`);
 }

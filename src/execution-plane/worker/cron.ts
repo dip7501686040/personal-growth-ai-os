@@ -7,6 +7,8 @@ export const CRON_JOBS = [
   { schedule: "30 2 * * *", job: "daily-learning" },
   { schedule: "0 3 * * *", job: "morning-briefing" },
   { schedule: "0 4 * * *", job: "demo-reset" },
+  // Keeps the free database (500 MB) from filling up with old chats and logs.
+  { schedule: "30 4 * * *", job: "cleanup" },
 ] as const;
 
 export function jobForSchedule(cron: string): string | undefined {

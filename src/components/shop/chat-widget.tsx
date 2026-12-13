@@ -60,19 +60,67 @@ export function ChatWidget({ slug, agent, shopName, subtitle, greeting, initial 
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
-  // Owner decisions ("your booking is confirmed") arrive while the page is open.
+  // Owner decisions ("your booking is confirmed") arrive while the page is open. Every check is a request to the
+  // Worker, and the Free plan allows 100,000 a day in total — so a page left open must not poll forever: the wait
+  // grows from 6 s to 2 min, and checking stops after 10 minutes without the visitor doing anything. Any
+  // activity (focus, a tap, a keypress, coming back to the tab) starts it again.
   useEffect(() => {
-    const tick = async () => {
-      if (document.visibilityState !== "visible" || !lastId.current || sendingRef.current) return;
-      try {
-        const r = await fetch(`/api/shop/${slug}/chat?agent=${agent}&after=${lastId.current}`, { cache: "no-store", headers: authHeaders() });
-        if (r.ok) add((await r.json()).messages ?? []);
-      } catch {
-        /* offline: try again next tick */
+    const FIRST_MS = 6_000;
+    const MAX_MS = 120_000;
+    const IDLE_STOP_MS = 10 * 60_000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let wait = FIRST_MS;
+    let lastActive = Date.now();
+    let stopped = false;
+    let busy = false;
+
+    const check = async () => {
+      timer = undefined;
+      if (busy) return;
+      busy = true;
+      if (Date.now() - lastActive > IDLE_STOP_MS) {
+        stopped = true; // wakes on the next activity
+        busy = false;
+        return;
+      }
+      let changed = false;
+      if (document.visibilityState === "visible" && lastId.current && !sendingRef.current) {
+        try {
+          const r = await fetch(`/api/shop/${slug}/chat?agent=${agent}&after=${lastId.current}`, { cache: "no-store", headers: authHeaders() });
+          if (r.ok) {
+            const incoming: Msg[] = (await r.json()).messages ?? [];
+            changed = incoming.length > 0;
+            add(incoming);
+          }
+        } catch {
+          /* offline: try again later */
+        }
+      }
+      busy = false;
+      wait = changed ? FIRST_MS : Math.min(MAX_MS, wait * 2);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(check, wait);
+    };
+
+    const activity = () => {
+      lastActive = Date.now();
+      wait = FIRST_MS;
+      if (stopped || !timer) {
+        stopped = false;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(check, FIRST_MS);
       }
     };
-    const t = setInterval(tick, 6000);
-    return () => clearInterval(t);
+
+    timer = setTimeout(check, FIRST_MS);
+    const events = ["pointerdown", "keydown", "focus", "visibilitychange"] as const;
+    for (const e of events) window.addEventListener(e, activity);
+    document.addEventListener("visibilitychange", activity);
+    return () => {
+      if (timer) clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, activity);
+      document.removeEventListener("visibilitychange", activity);
+    };
   }, [slug, agent, add, authHeaders]);
 
   /** Reads the chat's server-sent events with fetch (EventSource can't carry the embed's token header). */

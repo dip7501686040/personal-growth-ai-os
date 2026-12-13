@@ -10,6 +10,7 @@ import {
   shopServices,
   type Shop,
 } from "@/lib/db/schema";
+import { pendingLimitReached } from "@/domain/usage/guards";
 import { settingsOf } from "./settings";
 import { computeSlots, findSlot, type Slot, type SlotInput } from "./slots";
 import { addDays, localDateString, localTimeString, localToUtc } from "./time";
@@ -40,7 +41,8 @@ export type FailCode =
   | "below_minimum"
   | "delivery_unavailable"
   | "address_required"
-  | "over_limit";
+  | "over_limit"
+  | "too_many_pending";
 
 export const fail = (code: FailCode, message: string): Fail => ({ ok: false, code, message });
 
@@ -252,6 +254,12 @@ export async function createBooking(
   if (!slot) {
     const alt = computeSlots({ ...slotInput, days: 3 }).slice(0, 6).map((x) => ({ date: x.date, time: x.time }));
     return { ...fail("slot_unavailable", "That time isn't available."), alternatives: alt };
+  }
+
+  // Pending requests each hold a Workflow instance and the owner's attention: cap them per chat and per shop.
+  if (s.confirmation_mode !== "auto") {
+    const blocked = await pendingLimitReached(shop.id, input.conversationId);
+    if (blocked) return fail("too_many_pending", blocked);
   }
 
   const cust = await upsertCustomer(shop.id, customer.name, customer.phone);

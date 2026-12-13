@@ -71,12 +71,9 @@ export function ShopNav({
         {agents.map((a) =>
           link(`${base}/agents/${a.slug}`, a.label, pathname.startsWith(`${base}/agents/${a.slug}`)),
         )}
-        {canManage && (
-          <>
-            <p className="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Shop</p>
-            {link(`${base}/settings`, "Setup", pathname.startsWith(`${base}/settings`))}
-          </>
-        )}
+        <p className="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Shop</p>
+        {link(`${base}/usage`, "Usage", pathname.startsWith(`${base}/usage`))}
+        {canManage && link(`${base}/settings`, "Setup", pathname.startsWith(`${base}/settings`))}
       </nav>
     </aside>
   );

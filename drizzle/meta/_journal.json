@@ -211,6 +211,13 @@
       "when": 1797058447082,
       "tag": "0029_shop_rls_and_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797140775965,
+      "tag": "0030_shop_usage_limits",
+      "breakpoints": true
     }
   ]
 }

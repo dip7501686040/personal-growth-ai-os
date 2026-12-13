@@ -6,11 +6,14 @@
  *   scope. Workers can't share a Postgres connection between requests, so each
  *   request gets its own client, pointed at Hyperdrive when it's bound and at
  *   DATABASE_URL otherwise. See src/lib/db/request-scope.ts.
+ * - rate limits: public routes are checked first (src/lib/ratelimit); an over-limit request gets a 429 here.
  * - scheduled: a Cron Trigger fires → call the matching /api/cron/<job> route
  *   in-process with the CRON_SECRET, so the job logic stays in one place.
  */
 import vinext from "vinext/server/fetch-handler";
 import { runWithDbScope } from "../../lib/db/request-scope";
+import { rateLimited } from "../../lib/ratelimit/guard";
+import { recordBlocked } from "../../domain/usage/blocked";
 import { registerCloudflareDispatcher } from "./dispatcher";
 import { jobForSchedule } from "./cron";
 
@@ -44,7 +47,13 @@ function withDb<T>(env: Env, fn: () => T): T {
 }
 
 const worker = {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // Burst limits on every public route, before any page, database or model work (see src/lib/ratelimit/rules.ts).
+    const limited = await rateLimited(request, {
+      env: env as unknown as Record<string, unknown>,
+      onBlocked: (slug) => ctx.waitUntil(withDb(env, () => recordBlocked(slug))),
+    });
+    if (limited) return limited;
     return withDb(env, () => inner.fetch(request, env, ctx));
   },
 

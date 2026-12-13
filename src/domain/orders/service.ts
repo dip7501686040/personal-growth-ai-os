@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { agentRuns, approvals, catalogItems, orderItems, orders, shopCustomers, type Shop } from "@/lib/db/schema";
 import { settingsOf } from "@/domain/booking/settings";
+import { pendingLimitReached } from "@/domain/usage/guards";
 import { fail, normalizePhone, upsertCustomer, validateCustomer, type Fail } from "@/domain/booking/service";
 
 /**
@@ -111,6 +112,10 @@ export async function placeOrder(shop: Shop, input: PlaceOrderInput): Promise<{ 
   const priced = await priceOrder(shop, input.lines);
   if (!priced.ok) return priced;
   if (input.maxAmountMinor && priced.totalMinor > input.maxAmountMinor) return fail("over_limit", "That order is above what can be placed in chat. Please contact the shop.");
+
+  // Orders always wait for the owner: cap what one chat and one shop can leave waiting.
+  const blocked = await pendingLimitReached(shop.id, input.conversationId);
+  if (blocked) return fail("too_many_pending", blocked);
 
   const cust = await upsertCustomer(shop.id, customer.name, customer.phone);
   const note = [input.fulfillment === "delivery" ? `Deliver to: ${input.address!.trim().slice(0, 250)}` : null, input.notes?.trim().slice(0, 300)].filter(Boolean).join("\n") || null;

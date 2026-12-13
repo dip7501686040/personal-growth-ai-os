@@ -6,6 +6,7 @@ import type { Runnable } from "@langchain/core/runnables";
 import type { StructuredToolInterface } from "@langchain/core/tools";
 import { ChatGoogle } from "@langchain/google";
 import { env } from "@/lib/env";
+import { bump } from "@/domain/usage/meter";
 import { buildLadder, hasProviderKey, logLine, setRunModel } from "./index";
 import type { ModelChoice } from "./models";
 import { estimateCostUsd } from "./pricing";
@@ -78,6 +79,7 @@ export class LedgerHandler extends BaseCallbackHandler {
     try {
       await recordUsage({
         userId: ctx.userId,
+        shopId: ctx.shopId ?? null,
         agentRunId: ctx.runId ?? null,
         agentName: ctx.agent,
         provider: ctx.provider,
@@ -88,6 +90,15 @@ export class LedgerHandler extends BaseCallbackHandler {
       });
     } catch {
       // the ledger must never break a customer's chat
+    }
+    // The shop's own counters (what its Usage page and allowance are read from).
+    if (ctx.shopId) {
+      await bump(ctx.shopId, {
+        ai_calls: 1,
+        input_tokens: usage.inputTokens ?? 0,
+        output_tokens: usage.outputTokens ?? 0,
+        model_fallbacks: ctx.fallback ? 1 : 0,
+      });
     }
   }
 

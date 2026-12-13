@@ -11,7 +11,9 @@
 export type ChatEvent = { type: "sync" } | { type: "status"; text: string } | { type: "done" };
 
 const HEARTBEAT_MS = 15_000;
-const MAX_STREAM_MS = 3 * 60_000;
+const MAX_STREAM_MS = 2 * 60_000;
+/** One person needs one stream (two tabs, three at most); more is a script holding the Durable Object awake. */
+const MAX_SUBSCRIBERS = 3;
 
 const frame = (e: ChatEvent) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`;
 
@@ -25,6 +27,7 @@ export class SseHub {
 
   /** A streaming response that stays open until the client leaves, the turn is `done`, or MAX_STREAM_MS passes. */
   subscribe(signal?: AbortSignal): Response {
+    if (this.subs.size >= MAX_SUBSCRIBERS) return new Response(null, { status: 429, headers: { "retry-after": "30" } });
     const enc = new TextEncoder();
     let sub: { send: (chunk: string) => void; close: () => void };
     let killTimer: ReturnType<typeof setTimeout> | undefined;

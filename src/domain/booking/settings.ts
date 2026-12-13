@@ -16,7 +16,6 @@ export const shopSettingsSchema = z.object({
   accepts_delivery: z.boolean().default(false),
   /** Order agent: smallest order total, in whole currency units (0 = none). */
   minimum_order_amount: z.number().min(0).max(1_000_000).default(0),
-  daily_run_cap: z.number().int().min(1).max(5000).default(150),
 });
 
 export type ShopSettings = z.infer<typeof shopSettingsSchema>;

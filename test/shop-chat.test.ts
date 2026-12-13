@@ -13,8 +13,10 @@ async function setup() {
   const runner = await import("../src/execution-plane/graph/runner");
   const manage = await import("../src/domain/booking/manage");
   const shopsSvc = await import("../src/domain/shops/service");
+  const limits = await import("../src/domain/usage/limits");
+  const meter = await import("../src/domain/usage/meter");
   const drizzle = await import("drizzle-orm");
-  return { pg, db, schema, chat, runner, manage, shopsSvc, eq: drizzle.eq };
+  return { pg, db, schema, chat, runner, manage, shopsSvc, limits, meter, eq: drizzle.eq };
 }
 before(async () => { c = await setup(); });
 after(async () => { await c.pg.close(); });
@@ -151,7 +153,8 @@ test("injection attempts are flagged in the log and the model is warned", async 
 });
 
 test("limits: empty, too long, disabled agent, suspended shop, daily cap", async () => {
-  const { shop } = await makeShop("Limits Salon", { daily_run_cap: 2 });
+  const { shop } = await makeShop("Limits Salon");
+  await c.limits.setShopLimits(shop.id, { aiCallsPerDay: 100, runsPerDay: 2 });
   const none = scripted([]);
   assert.deepEqual(await c.chat.handleCustomerMessage(shop, "t", "   ", deps(none.llm)), { ok: false, code: "empty", message: "Type a message first." });
   const long = await c.chat.handleCustomerMessage(shop, "t", "x".repeat(601), deps(none.llm));
@@ -162,6 +165,9 @@ test("limits: empty, too long, disabled agent, suspended shop, daily cap", async
   assert.ok((await c.chat.handleCustomerMessage(shop, "t", "hi again", deps(ok.llm))).ok);
   const capped = await c.chat.handleCustomerMessage(shop, "t", "third", deps(none.llm));
   assert.ok(!capped.ok && capped.code === "busy");
+  // The refusal is counted, and nothing was stored or run for it.
+  const used = await c.meter.usageToday(shop.id, NOW);
+  assert.deepEqual([used.messages, used.runs, used.refused], [2, 2, 1]);
 
   await c.shopsSvc.setShopAgent(shop.id, "booking_agent", false);
   const off = await c.chat.handleCustomerMessage({ ...shop, settings: {} }, "t2", "hi", deps(none.llm));

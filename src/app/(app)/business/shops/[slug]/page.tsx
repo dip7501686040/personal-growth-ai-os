@@ -11,8 +11,12 @@ import {
   removeMemberAction,
   revokeInviteAction,
   setAgentAction,
+  setLimitsAction,
   setStatusAction,
 } from "../actions";
+import { getShopLimits } from "@/domain/usage/limits";
+import { usageToday } from "@/domain/usage/meter";
+import { platformPool } from "@/domain/usage/quota";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +31,7 @@ export default async function ManageShopPage({ params }: { params: Promise<{ slu
   if (!shop) notFound();
   const { agents, invites, members } = await getShopAdminDetail(shop.id);
   const assigned = new Map(agents.map((a) => [a.agentId, a.enabled]));
+  const [limits, today, pool] = await Promise.all([getShopLimits(shop.id), usageToday(shop.id), platformPool("booking_agent")]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -110,6 +115,37 @@ export default async function ManageShopPage({ params }: { params: Promise<{ slu
             <Input name="email" type="email" placeholder="owner@example.com" required className="max-w-xs" />
             <Button type="submit" size="sm">
               Invite owner
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Free-tier allowance</CardTitle>
+          <CardDescription>
+            Per quota day (resets at midnight Pacific time, when Gemini&apos;s free tier does). A customer turn is about 6 model calls. When a limit is
+            reached the shop&apos;s chat politely refuses new messages; nothing is billed.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            Today: {today.ai_calls} of {limits.aiCallsPerDay} AI calls · {today.runs} of {limits.runsPerDay} turns · {today.blocked} blocked by rate limits ·{" "}
+            {today.refused} turned away
+            {pool ? ` · platform pool ${pool.used}/${pool.limit} (${pool.model}; new chats stop at ${pool.stopAt})` : ""}
+          </p>
+          <form action={setLimitsAction} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="shopId" value={shop.id} />
+            <label className="flex flex-col gap-1 text-sm">
+              AI calls per day
+              <Input name="aiCallsPerDay" type="number" min={0} max={100000} defaultValue={limits.aiCallsPerDay} className="w-36" />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Turns per day
+              <Input name="runsPerDay" type="number" min={0} max={100000} defaultValue={limits.runsPerDay} className="w-36" />
+            </label>
+            <Button type="submit" size="sm">
+              Save
             </Button>
           </form>
         </CardContent>
