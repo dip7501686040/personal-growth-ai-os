@@ -39,6 +39,8 @@ export const NAV_ITEMS: NavItem[] = [
     soloLabel: "Business Opportunities",
     children: [
       { href: "/business/organizations", label: "Organizations", phase: "Organization platform", adminOnly: true },
+      { href: "/business/websites", label: "Websites", phase: "Organization platform", adminOnly: true },
+      { href: "/business/agents", label: "Agents", phase: "Organization platform", adminOnly: true },
       { href: "/business/opportunities", label: "Opportunities", phase: "Phase 7" },
     ],
   },

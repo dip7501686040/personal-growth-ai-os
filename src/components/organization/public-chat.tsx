@@ -11,7 +11,7 @@ const SUBTITLE: Record<string, string> = {
 };
 
 /** Server component: loads this browser's conversation and renders the chat for one agent. */
-export async function PublicChat({ slug, found, def }: { slug: string; found: PublicOrganization; def: AgentDefinition }) {
+export async function PublicChat({ slug, found, def, layout }: { slug: string; found: PublicOrganization; def: AgentDefinition; layout?: "page" | "panel" }) {
   const token = (await cookies()).get(`sc_${slug}`)?.value;
   const rows = token ? await listConversation(found.organization, token, undefined, def.id as ChatAgentId) : [];
   const initial = rows.flatMap((m) => (m.role === "customer" || m.role === "agent" || m.role === "owner" ? [{ id: m.id, role: m.role, content: m.content }] : []));
@@ -23,6 +23,7 @@ export async function PublicChat({ slug, found, def }: { slug: string; found: Pu
       subtitle={SUBTITLE[def.id] ?? "Chat with our assistant"}
       greeting={greetingFor(found.organization, def)}
       initial={initial}
+      layout={layout}
     />
   );
 }

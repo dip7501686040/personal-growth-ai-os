@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   agentEvents,
@@ -6,7 +6,7 @@ import {
   bookings,
   orderItems,
   orders,
-  organizationAgents,
+  websites,
   organizationCustomers,
   organizationInvites,
   organizationMembers,
@@ -14,8 +14,7 @@ import {
   organizations,
   type Organization,
 } from "@/lib/db/schema";
-import { getAgent, getSellableAgentBySlug, listSellableAgents } from "@/control-plane/registry";
-import type { AgentDefinition } from "@/control-plane/schema";
+import { getAgent } from "@/control-plane/registry";
 import { slugify } from "@/lib/slug";
 
 /**
@@ -24,36 +23,8 @@ import { slugify } from "@/lib/slug";
  * by it. Nothing here looks at who is signed in.
  */
 
-/** An organization's enabled, sellable agents (definitions from the control plane). */
-export async function listOrganizationAgentDefs(organizationId: string, opts: { includeDisabled?: boolean } = {}): Promise<AgentDefinition[]> {
-  const rows = await db
-    .select()
-    .from(organizationAgents)
-    .where(
-      opts.includeDisabled
-        ? eq(organizationAgents.organizationId, organizationId)
-        : and(eq(organizationAgents.organizationId, organizationId), eq(organizationAgents.enabled, true)),
-    );
-  const sellable = new Map(listSellableAgents().map((a) => [a.id, a]));
-  return rows.flatMap((r) => {
-    const d = sellable.get(r.agentId);
-    return d ? [d] : [];
-  });
-}
-
-/** The agent for a URL slug, only if this organization has it enabled. */
-export async function getOrganizationAgent(organizationId: string, slug: string, opts: { admin?: boolean } = {}): Promise<AgentDefinition | null> {
-  const def = getSellableAgentBySlug(slug);
-  if (!def) return null;
-  const [row] = await db
-    .select()
-    .from(organizationAgents)
-    .where(and(eq(organizationAgents.organizationId, organizationId), eq(organizationAgents.agentId, def.id)))
-    .limit(1);
-  if (!row) return null;
-  if (!row.enabled && !opts.admin) return null;
-  return def;
-}
+// Agent assignment lives with the websites (src/domain/websites); re-exported so existing callers keep one import.
+export { getOrganizationAgent, listOrganizationAgentDefs, setOrganizationAgent } from "@/domain/websites/service";
 
 export async function getOrganizationOverview(organizationId: string) {
   const [[b], [o], [r]] = await Promise.all([
@@ -135,7 +106,7 @@ export type OrganizationSummary = Organization & { agents: string[]; members: nu
 export async function listAllOrganizations(): Promise<OrganizationSummary[]> {
   const [all, agentRows, memberRows, inviteRows] = await Promise.all([
     db.select().from(organizations).orderBy(organizations.name),
-    db.select().from(organizationAgents).where(eq(organizationAgents.enabled, true)),
+    db.select().from(websites).where(ne(websites.status, "paused")),
     db.select({ organizationId: organizationMembers.organizationId, n: count() }).from(organizationMembers).groupBy(organizationMembers.organizationId),
     db.select({ organizationId: organizationInvites.organizationId, n: count() }).from(organizationInvites).groupBy(organizationInvites.organizationId),
   ]);
@@ -148,14 +119,13 @@ export async function listAllOrganizations(): Promise<OrganizationSummary[]> {
 }
 
 export async function getOrganizationAdminDetail(organizationId: string) {
-  const [agents, invites, members] = await Promise.all([
-    db.select().from(organizationAgents).where(eq(organizationAgents.organizationId, organizationId)),
+  const [invites, members] = await Promise.all([
     db.select().from(organizationInvites).where(eq(organizationInvites.organizationId, organizationId)).orderBy(organizationInvites.createdAt),
     db.execute(
       sql`select m.id, m.role, u.email from organization_members m left join auth.users u on u.id = m.user_id where m.organization_id = ${organizationId} order by m.created_at`,
     ) as unknown as Promise<{ id: string; role: string; email: string | null }[]>,
   ]);
-  return { agents, invites, members };
+  return { invites, members };
 }
 
 /** Creates an organization with a default resource ("Main") so bookings always have somewhere to go. */
@@ -187,15 +157,6 @@ export async function revokeInvite(organizationId: string, inviteId: string) {
 
 export async function removeMember(organizationId: string, memberId: string) {
   await db.delete(organizationMembers).where(and(eq(organizationMembers.organizationId, organizationId), eq(organizationMembers.id, memberId)));
-}
-
-/** Assigns or toggles a sellable agent for an organization. Unknown / non-sellable ids are rejected. */
-export async function setOrganizationAgent(organizationId: string, agentId: string, enabled: boolean) {
-  if (!listSellableAgents().some((a) => a.id === agentId)) throw new Error(`"${agentId}" is not a sellable agent`);
-  await db
-    .insert(organizationAgents)
-    .values({ organizationId, agentId, enabled })
-    .onConflictDoUpdate({ target: [organizationAgents.organizationId, organizationAgents.agentId], set: { enabled } });
 }
 
 export async function setOrganizationStatus(organizationId: string, status: "active" | "suspended") {

@@ -30,6 +30,8 @@ import { createdAt, updatedAt } from "./_shared";
 
 export const organizationRoleEnum = pgEnum("organization_role", ["owner", "staff"]);
 export const organizationStatusEnum = pgEnum("organization_status", ["active", "suspended"]);
+/** draft: only the admin sees it. live: public, chat on. paused: switched off, owner keeps their data. */
+export const websiteStatusEnum = pgEnum("website_status", ["draft", "live", "paused"]);
 export const bookingStatusEnum = pgEnum("booking_status", [
   "pending",
   "confirmed",
@@ -117,23 +119,28 @@ export const organizationInvites = pgTable(
   ],
 ).enableRLS();
 
-/** Which agents an organization has. `agent_id` matches a YAML id in control-plane/agents. */
-export const organizationAgents = pgTable(
-  "organization_agents",
+/**
+ * An organization's website for one agent: the agent's common template (booking site, ordering site) customised
+ * to the organization. Having a website row is what "assigning the agent" means. `config` is validated in the
+ * app (src/domain/websites/config.ts).
+ */
+export const websites = pgTable(
+  "websites",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Matches a YAML id in control-plane/agents. */
     agentId: text("agent_id").notNull(),
-    enabled: boolean("enabled").notNull().default(true),
-    /** Per-organization overrides the agent's YAML allows (greeting, limits…). */
+    status: websiteStatusEnum("status").notNull().default("draft"),
     config: jsonb("config")
       .notNull()
       .default(sql`'{}'::jsonb`),
     createdAt,
+    updatedAt,
   },
-  (t) => [unique("organization_agents_organization_agent_uq").on(t.organizationId, t.agentId)],
+  (t) => [unique("websites_organization_agent_uq").on(t.organizationId, t.agentId)],
 ).enableRLS();
 
 /* ─────────────────────────── booking ─────────────────────────── */
@@ -371,9 +378,9 @@ export const orderItems = pgTable(
 ).enableRLS();
 
 export type Organization = typeof organizations.$inferSelect;
+export type Website = typeof websites.$inferSelect;
 export type NewOrganization = typeof organizations.$inferInsert;
 export type OrganizationMember = typeof organizationMembers.$inferSelect;
-export type OrganizationAgent = typeof organizationAgents.$inferSelect;
 export type OrganizationInvite = typeof organizationInvites.$inferSelect;
 export type OrganizationService = typeof organizationServices.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;

@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { getAgent } from "@/control-plane/registry";
 import { db } from "@/lib/db";
-import { agentEvents, agentRuns, conversations, messages, organizationAgents, organizations, type Organization } from "@/lib/db/schema";
+import { agentEvents, agentRuns, conversations, messages, organizations, type Organization } from "@/lib/db/schema";
 import { getOrganizationModel } from "@/lib/llm/chat-model";
 import { LlmError } from "@/lib/llm/types";
 import { bump } from "@/domain/usage/meter";
 import { callBudgetExhausted, checkNewTurn } from "@/domain/usage/quota";
 import { MAX_TURNS_PER_VISITOR_PER_DAY, bumpVisitor, visitorTurnsToday } from "@/domain/usage/guards";
 import { getOwnerUserId } from "@/lib/owner";
+import { isWebsiteLive } from "@/domain/websites/service";
 import { MAX_MESSAGE_CHARS } from "../guardrails";
 import { getTurnDispatcher, notifyConversation, type ChatAgentId, type TurnParams } from "./dispatch";
 import { FALLBACK_REPLY, runAgentGraph, type ChatTurn, type LlmCall, type StepFn } from "./runner";
@@ -74,12 +75,8 @@ export async function prepareTurn(organization: Organization, token: string, raw
 
   const def = getAgent(agentId);
   if (organization.status !== "active" || !def) return { ok: false, code: "unavailable", message: "This business's assistant isn't available right now." };
-  const [enabled] = await db
-    .select({ id: organizationAgents.id })
-    .from(organizationAgents)
-    .where(and(eq(organizationAgents.organizationId, organization.id), eq(organizationAgents.agentId, agentId), eq(organizationAgents.enabled, true)))
-    .limit(1);
-  if (!enabled) return { ok: false, code: "unavailable", message: "This business's assistant isn't available right now." };
+  // The agent's website must be live: a draft or paused site has no customer chat.
+  if (!(await isWebsiteLive(organization.id, agentId))) return { ok: false, code: "unavailable", message: "This business's assistant isn't available right now." };
 
   // One visitor can't spend the organization's whole allowance.
   if (deps.visitor && (await visitorTurnsToday(organization.id, deps.visitor, now)) >= MAX_TURNS_PER_VISITOR_PER_DAY) {

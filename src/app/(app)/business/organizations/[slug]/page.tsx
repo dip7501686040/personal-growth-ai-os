@@ -6,12 +6,13 @@ import { db } from "@/lib/db";
 import { organizations } from "@/lib/db/schema";
 import { getOrganizationAdminDetail, getOrganizationDeletionSummary } from "@/domain/organizations/service";
 import { listSellableAgents } from "@/control-plane/registry";
+import { listWebsitesForOrganization } from "@/domain/websites/service";
+import { assignAgentAction } from "../../websites/actions";
 import {
   inviteAction,
   removeMemberAction,
   renameOrganizationAction,
   revokeInviteAction,
-  setAgentAction,
   setLimitsAction,
   setStatusAction,
 } from "../actions";
@@ -20,7 +21,7 @@ import { usageToday } from "@/domain/usage/meter";
 import { platformPool } from "@/domain/usage/quota";
 import { DeleteOrganizationForm } from "@/components/organization/delete-organization-form";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -31,13 +32,13 @@ export default async function ManageOrganizationPage({ params }: { params: Promi
   const { slug } = await params;
   const [organization] = await db.select().from(organizations).where(eq(organizations.slug, slug)).limit(1);
   if (!organization) notFound();
-  const { agents, invites, members } = await getOrganizationAdminDetail(organization.id);
-  const assigned = new Map(agents.map((a) => [a.agentId, a.enabled]));
-  const [limits, today, pool, summary] = await Promise.all([
+  const { invites, members } = await getOrganizationAdminDetail(organization.id);
+  const [limits, today, pool, summary, sites] = await Promise.all([
     getOrganizationLimits(organization.id),
     usageToday(organization.id),
     platformPool("booking_agent"),
     getOrganizationDeletionSummary(organization.id),
+    listWebsitesForOrganization(organization.id),
   ]);
 
   return (
@@ -79,25 +80,37 @@ export default async function ManageOrganizationPage({ params }: { params: Promi
 
       <Card>
         <CardHeader>
-          <CardTitle>Agents</CardTitle>
-          <CardDescription>The owner sees only the agents switched on here.</CardDescription>
+          <CardTitle>Agents &amp; websites</CardTitle>
+          <CardDescription>
+            Each agent has a website for this organization. The owner sees the agents listed here (read-only); customers reach the live ones.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {listSellableAgents().map((a) => {
-            const on = assigned.get(a.id) === true;
+            const site = sites.find((w) => w.agentId === a.id);
             return (
-              <form key={a.id} action={setAgentAction} className="flex items-center justify-between gap-3 rounded-md border p-3">
-                <input type="hidden" name="organizationId" value={organization.id} />
-                <input type="hidden" name="agentId" value={a.id} />
-                <input type="hidden" name="enabled" value={on ? "false" : "true"} />
+              <div key={a.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
                 <div>
                   <p className="font-medium">{a.name}</p>
                   <p className="text-sm text-muted-foreground">{a.description}</p>
                 </div>
-                <Button type="submit" variant={on ? "outline" : "default"} size="sm">
-                  {on ? "Switch off" : assigned.has(a.id) ? "Switch on" : "Add to organization"}
-                </Button>
-              </form>
+                {site ? (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge variant={site.status === "live" ? "secondary" : "outline"}>{site.status}</Badge>
+                    <Link href={`/business/websites/${site.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      Manage website
+                    </Link>
+                  </div>
+                ) : (
+                  <form action={assignAgentAction}>
+                    <input type="hidden" name="organizationId" value={organization.id} />
+                    <input type="hidden" name="agentId" value={a.id} />
+                    <Button type="submit" size="sm">
+                      Assign &amp; create website
+                    </Button>
+                  </form>
+                )}
+              </div>
             );
           })}
         </CardContent>

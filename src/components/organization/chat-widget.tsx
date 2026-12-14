@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 type Msg = { id: string; role: "customer" | "agent" | "owner"; content: string };
 
 /** The customer-facing chat. Polls for replies the organization owner posts after the agent has answered. */
-export function ChatWidget({ slug, agent, organizationName, subtitle, greeting, initial }: { slug: string; agent: string; organizationName: string; subtitle: string; greeting: string; initial: Msg[] }) {
+export function ChatWidget({ slug, agent, organizationName, subtitle, greeting, initial, layout = "page" }: { slug: string; agent: string; organizationName: string; subtitle: string; greeting: string; initial: Msg[]; /** page: fills the screen (embed iframe, chat-only link). panel: a fixed-height box inside a website. */ layout?: "page" | "panel" }) {
   const [messages, setMessages] = useState<Msg[]>(initial);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -247,9 +247,9 @@ export function ChatWidget({ slug, agent, organizationName, subtitle, greeting, 
   }
 
   return (
-    <div className="mx-auto flex h-svh max-w-xl flex-col bg-background">
+    <div className={layout === "panel" ? "flex h-[560px] flex-col bg-background" : "mx-auto flex h-svh max-w-xl flex-col bg-background"}>
       <header className="border-b px-4 py-3">
-        <h1 className="text-base font-semibold">{organizationName}</h1>
+        {layout === "panel" ? <h2 className="text-base font-semibold">{organizationName}</h2> : <h1 className="text-base font-semibold">{organizationName}</h1>}
         <p className="text-xs text-muted-foreground">{subtitle}</p>
       </header>
       <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
@@ -287,7 +287,7 @@ function Bubble({ role, children }: { role: Msg["role"]; children: React.ReactNo
   return (
     <div className={mine ? "flex justify-end" : "flex justify-start"}>
       <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${mine ? "bg-primary text-primary-foreground" : role === "owner" ? "border border-primary/40 bg-muted" : "bg-muted"}`}>
-        {role === "owner" && <p className="mb-0.5 text-[11px] font-medium text-muted-foreground">From the organization</p>}
+        {role === "owner" && <p className="mb-0.5 text-[11px] font-medium text-muted-foreground">From the business</p>}
         {children}
       </div>
     </div>

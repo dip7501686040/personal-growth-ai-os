@@ -12,7 +12,7 @@ export default async function OrganizationLayout({
 }) {
   const { slug } = await params;
   const { access, organization, membership } = await requireOrganizationAccess(slug);
-  const agents = await listOrganizationAgentDefs(organization.id, { includeDisabled: access.role === "admin" });
+  const agents = await listOrganizationAgentDefs(organization.id, { includePaused: access.role === "admin" });
 
   return (
     <div className="flex min-h-svh flex-col bg-background md:flex-row">

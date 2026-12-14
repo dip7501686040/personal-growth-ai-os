@@ -14,7 +14,6 @@ import {
   inviteMember,
   removeMember,
   revokeInvite,
-  setOrganizationAgent,
   setOrganizationStatus,
 } from "@/domain/organizations/service";
 import { setOrganizationLimits } from "@/domain/usage/limits";
@@ -63,16 +62,6 @@ async function adminOrganization(formData: FormData) {
   const [organization] = await db.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1);
   if (!organization) throw new Error("Organization not found.");
   return organization;
-}
-
-export async function setAgentAction(formData: FormData): Promise<void> {
-  const organization = await adminOrganization(formData);
-  const { agentId, enabled } = z
-    .object({ agentId: z.string().min(1), enabled: z.enum(["true", "false"]) })
-    .parse({ agentId: formData.get("agentId"), enabled: formData.get("enabled") });
-  await setOrganizationAgent(organization.id, agentId, enabled === "true");
-  revalidatePath(`/business/organizations/${organization.slug}`);
-  revalidatePath(`/org/${organization.slug}`, "layout");
 }
 
 export async function inviteAction(formData: FormData): Promise<void> {

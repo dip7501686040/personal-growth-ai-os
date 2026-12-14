@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireOrganizationAccess } from "@/lib/access";
-import { getOrganizationOverview, listOrganizationAgentDefs } from "@/domain/organizations/service";
+import { getOrganizationOverview } from "@/domain/organizations/service";
+import { listWebsitesForOrganization } from "@/domain/websites/service";
 import { env } from "@/lib/env";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,19 +11,23 @@ export const metadata = { title: "Organization overview" };
 export default async function OrganizationOverviewPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { access, organization } = await requireOrganizationAccess(slug);
-  const [stats, agents] = await Promise.all([
-    getOrganizationOverview(organization.id),
-    listOrganizationAgentDefs(organization.id, { includeDisabled: access.role === "admin" }),
-  ]);
-  const chatUrl = `${env.APP_URL}/o/${organization.slug}`;
+  const [stats, allSites] = await Promise.all([getOrganizationOverview(organization.id), listWebsitesForOrganization(organization.id)]);
+  // Owners see their agents and websites read-only; a paused one is hidden from them (the admin still sees it).
+  const sites = allSites.filter((w) => access.role === "admin" || w.status !== "paused");
+  const liveSites = sites.filter((w) => w.status === "live");
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{organization.name}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Customer chat link: <span className="font-mono">{chatUrl}</span>{" "}
-          <Badge variant="outline">coming with the booking agent</Badge>
+          {liveSites.length === 0
+            ? "Your website isn't live yet."
+            : liveSites.map((w) => (
+                <span key={w.id} className="mr-4">
+                  {w.agent.ui.label} website: <span className="font-mono">{env.APP_URL}/o/{organization.slug}/{w.agent.ui.slug}</span>
+                </span>
+              ))}
         </p>
       </div>
 
@@ -47,19 +52,22 @@ export default async function OrganizationOverviewPage({ params }: { params: Pro
           <CardDescription>Each agent has a run log, a workflow view and its data.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          {agents.length === 0 && (
+          {sites.length === 0 && (
             <p className="text-sm text-muted-foreground">
               No agents are assigned to this organization yet. The platform admin can add one.
             </p>
           )}
-          {agents.map((a) => (
+          {sites.map((w) => (
             <Link
-              key={a.id}
-              href={`/org/${organization.slug}/agents/${a.ui.slug}`}
+              key={w.id}
+              href={`/org/${organization.slug}/agents/${w.agent.ui.slug}`}
               className="rounded-md border p-3 hover:bg-accent"
             >
-              <p className="font-medium">{a.name}</p>
-              <p className="text-sm text-muted-foreground">{a.description}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-medium">{w.agent.name}</p>
+                <Badge variant={w.status === "live" ? "secondary" : "outline"}>website {w.status}</Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">{w.agent.description}</p>
             </Link>
           ))}
         </CardContent>

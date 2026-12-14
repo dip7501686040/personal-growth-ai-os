@@ -1,6 +1,6 @@
 # Rolling back the shop → organization rename (migration 0031)
 
-Only needed if the migration ran but the new app can't be deployed. The migration is a pure rename, so the
+This undoes 0031 only, and only if 0032/0033 (websites) have not run yet — they replace `organization_agents`. Only needed if the migration ran but the new app can't be deployed. The migration is a pure rename, so the
 reverse is a rename too. Run it in the Supabase SQL editor, then redeploy the previous app version, and delete the
 `0031_organizations_rename` row from `drizzle.__drizzle_migrations` so it can run again later.
 

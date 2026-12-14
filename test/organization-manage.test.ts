@@ -33,7 +33,7 @@ test("deleting removes the organization and everything of its own, and leaves ot
   await c.svc.deleteOrganization(gone.id);
   assert.equal(await row(gone.id), undefined);
   assert.ok(await row(kept.id));
-  const leftovers = (await c.db.execute(c.sql`select count(*)::int as n from organization_agents where organization_id = ${gone.id}`)) as unknown as { n: number }[] | { rows: { n: number }[] };
+  const leftovers = (await c.db.execute(c.sql`select count(*)::int as n from websites where organization_id = ${gone.id}`)) as unknown as { n: number }[] | { rows: { n: number }[] };
   const n = Array.isArray(leftovers) ? leftovers[0].n : leftovers.rows[0].n;
   assert.equal(n, 0);
 });

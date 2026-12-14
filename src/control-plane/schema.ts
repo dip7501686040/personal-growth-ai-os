@@ -40,7 +40,7 @@ export const agentDefinitionSchema = z
     menu: z.enum(["business"]),
     /**
      * Who the agent works for. `organization` agents are assigned to organizations (table
-     * organization_agents) and shown in that organization owner's menu; only supervisors can
+     * websites) and shown in that organization owner's menu; only supervisors can
      * be sold.
      */
     audience: z.enum(["organization", "platform"]),

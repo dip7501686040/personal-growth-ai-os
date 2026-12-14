@@ -36,7 +36,7 @@ function Meter({ label, hint, m }: { label: string; hint: string; m: QuotaMeter 
 export default async function OrganizationUsagePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { access, organization } = await requireOrganizationAccess(slug);
-  const agents = await listOrganizationAgentDefs(organization.id, { includeDisabled: access.role === "admin" });
+  const agents = await listOrganizationAgentDefs(organization.id, { includePaused: access.role === "admin" });
   const agentId = agents[0]?.id ?? "booking_agent";
   const r = await organizationUsageReport(organization.id, agentId);
   const { summary } = r;

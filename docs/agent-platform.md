@@ -50,15 +50,24 @@ Anything the Agent Worker imports must be Workers-compatible.
 
 ## Organizations, roles and access (booking + order agents)
 
-Agents sold to local organizations are multi-tenant. Tables: `organizations`, `organization_members`, `organization_invites`, `organization_agents`
+Agents sold to local organizations are multi-tenant. Tables: `organizations`, `organization_members`, `organization_invites`, `websites`
 and the booking/order data (`organization_services`, `bookings`, `catalog_items`, `orders`, …), all keyed by `organization_id`.
 Migrations `0028` (tables) and `0029` (double-booking exclusion constraint, RLS, realtime).
 
+### Websites
+
+Every sellable agent has one common website template (booking site, ordering site). Assigning the agent to an organization
+(Business → Agents) creates a `websites` row as a **draft**; the admin customises it (template, colour, font, name, tagline,
+about, contact) under Business → Websites and makes it **live**. Services, hours and the menu come from the organization's own
+Setup. `draft` is visible only in the admin preview, `live` is public at `/o/<slug>[/<agent>]` and turns the customer chat on
+(`prepareTurn` checks it), `paused` takes both offline. `/o/<slug>/<agent>/chat` (or `?embed=1`) is the chat alone, for the widget.
+Owners see their websites read-only; only the admin customises.
+
 | Role | Who | Sees |
 |---|---|---|
-| `admin` | email in `ALLOWED_EMAILS` | the whole personal app, **Business · Organizations & agents**, and any organization at `/org/<slug>` |
+| `admin` | email in `ALLOWED_EMAILS` | the whole personal app, **Business** (Organizations, Websites, Agents, Opportunities), and any organization at `/org/<slug>` |
 | `demo` | `DEMO_EMAIL` | the personal app with sample data. Never organizations. |
-| `organization` | row in `organization_members` | only `/org/<their-slug>/…`: Overview + each agent assigned in `organization_agents`, each with Run log / Workflow / Data |
+| `organization` | row in `organization_members` | only `/org/<their-slug>/…`: Overview + each agent assigned (a `websites` row), each with Run log / Workflow / Data |
 | `none` | signed in, nothing else | `/no-access` |
 
 - Roles are resolved in `src/lib/access.ts` (`getAccess`, cached per request).
