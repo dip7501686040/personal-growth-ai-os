@@ -71,6 +71,13 @@ const serverEnvSchema = z.object({
   // Cloudinary — visual proof (demo videos / screenshots / diagrams).
   // Format: cloudinary://<api_key>:<api_secret>@<cloud_name>
   CLOUDINARY_URL: z.string().min(1).optional(),
+  // WhatsApp Cloud API (Business → WhatsApp). One system-user token for the platform's Meta business account,
+  // the Meta app's secret (verifies every webhook call) and a verify token you choose (Meta echoes it once
+  // when you register the webhook). All optional: without them the webhook refuses and nothing is sent.
+  WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
+  WHATSAPP_APP_SECRET: z.string().min(1).optional(),
+  WHATSAPP_VERIFY_TOKEN: z.string().min(1).optional(),
+  WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).optional(),
 });
 
 const optional = (v: string | undefined) => (v && v.length > 0 ? v : undefined);
@@ -102,6 +109,10 @@ const parsed = serverEnvSchema.safeParse({
   R2_BUCKET: optional(process.env.R2_BUCKET),
   R2_FILES_BUCKET: optional(process.env.R2_FILES_BUCKET),
   CLOUDINARY_URL: optional(process.env.CLOUDINARY_URL),
+  WHATSAPP_ACCESS_TOKEN: optional(process.env.WHATSAPP_ACCESS_TOKEN),
+  WHATSAPP_APP_SECRET: optional(process.env.WHATSAPP_APP_SECRET),
+  WHATSAPP_VERIFY_TOKEN: optional(process.env.WHATSAPP_VERIFY_TOKEN),
+  WHATSAPP_GRAPH_VERSION: optional(process.env.WHATSAPP_GRAPH_VERSION),
 });
 
 if (!parsed.success) {

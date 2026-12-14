@@ -63,32 +63,33 @@ Setup. `draft` is visible only in the admin preview, `live` is public at `/o/<sl
 (`prepareTurn` checks it), `paused` takes both offline. `/o/<slug>/<agent>/chat` (or `?embed=1`) is the chat alone, for the widget.
 Owners see their websites read-only; only the admin customises.
 
-### WhatsApp automations
+### WhatsApp (M5)
 
-Business → WhatsApp is a **registry** (`automations`, migration `0034`) of the WhatsApp automations provided to each organization:
-an agent answering on WhatsApp (linked to one of the organization's assigned agents and, optionally, one of its websites) or
-another task. Fields: name, type, agent, website, WhatsApp number, status (planned / being set up / live / paused), notes.
-`live` needs the number (and the agent for the agent type). Owners see their organization's automations read-only on their
-overview; paused ones are hidden from them. **Nothing sends or receives WhatsApp messages yet** (milestone M5: Meta Cloud API,
-webhook, message pricing) — status is the admin's own record, so keep it honest.
+Business → WhatsApp registers the automations provided to each organization (`automations`). An **agent** automation is live
+WhatsApp: customers who message its business number talk to the organization's booking or order agent. A **task** automation is
+only recorded (nothing runs it yet).
 
-| Role | Who | Sees |
-|---|---|---|
-| `admin` | email in `ALLOWED_EMAILS` | the whole personal app, **Business** (Organizations, Websites, Agents, Opportunities), and any organization at `/org/<slug>` |
-| `demo` | `DEMO_EMAIL` | the personal app with sample data. Never organizations. |
-| `organization` | row in `organization_members` | only `/org/<their-slug>/…`: Overview + each agent assigned (a `websites` row), each with Run log / Workflow / Data |
-| `none` | signed in, nothing else | `/no-access` |
+**Flow.** Meta posts every inbound message to `POST /api/whatsapp/webhook` (`src/app/api/whatsapp/webhook/route.ts`):
 
-- Roles are resolved in `src/lib/access.ts` (`getAccess`, cached per request).
-- `requireUser()` / `requireUserId()` are **personal-app only**: organization owners are redirected, so the personal app's
-  server actions and API routes can't be driven by an organization owner even if they obtain an action id.
-- Organization pages use `requireOrganizationAccess(slug)` (404 for anyone who isn't the admin or a member). Organization data queries
-  (`src/domain/organizations/service.ts`) always take `organizationId` from that result, never from a request.
-- Admin actions (`business/organizations/actions.ts`) each call `requireAdmin()` themselves.
-- **Inviting an owner**: the admin adds their email (`organization_invites`). The owner requests a magic link on `/login`
-  (an invited email may create its account), and the invite becomes a `organization_members` row on first sign-in. Supabase's
-  own invite email isn't used — its link carries tokens in the URL fragment, which the server can't read.
-- The agent definitions that can be sold are the `audience: organization` supervisors in `src/control-plane/agents/`.
+1. The call is refused unless `X-Hub-Signature-256` is a valid HMAC of the raw body with `WHATSAPP_APP_SECRET`.
+2. `parseInbound` keeps text messages; `handleInboundMessage` finds the automation by `metadata.phone_number_id`
+   (status *Testing* or *Live*, agent assigned, organization active) and drops a message Meta delivered twice (`messages.external_id`).
+3. The message becomes a normal agent turn (`submitCustomerMessage`, channel `whatsapp`): same quotas, per-customer cap and
+   per-organization metering as the web chat, durable on a Workflow when available. The conversation is keyed by the customer's
+   number (`conversations.external_id`, plus `channel_account` = the business number id).
+4. When the turn finishes, `deliverPending` sends the agent's reply through the Graph API; the owner's later booking/order
+   decision is sent the same way. Sends are retried (the nightly cleanup also retries); a refusal from Meta is stored in
+   `messages.delivery_error`.
+
+**Limits to know.** Free-form text only inside 24 hours of the customer's last message; later messages are not sent and are marked
+(`delivery_error`) — approved message templates (for e.g. a next-day booking confirmation) are not built. Only text is understood
+(other types get a "please type" reply). Meta's per-message pricing applies beyond its free allowance; a web chat is unaffected.
+
+**Setup (once).** In the Meta app: add the WhatsApp product, put the business number(s) under your business account, create a
+system-user access token, set the webhook to `<APP_URL>/api/whatsapp/webhook` with the verify token, subscribe to `messages`.
+Set the secrets `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` (optional `WHATSAPP_GRAPH_VERSION`,
+default v23.0). Then per organization: Business → WhatsApp → the automation → paste the **phone number ID**, status *Testing*, and
+message the number from a verified test phone; set *Live* when it works.
 
 ## Organization booking agent (milestone 2)
 

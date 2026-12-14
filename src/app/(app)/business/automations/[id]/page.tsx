@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/access";
+import { env } from "@/lib/env";
 import { getAutomation } from "@/domain/automations/service";
 import { listWebsitesForOrganization } from "@/domain/websites/service";
 import { removeAutomationAction } from "../actions";
@@ -36,14 +37,16 @@ export default async function AutomationDetailPage({ params }: { params: Promise
           <Link className="underline" href={`/business/organizations/${automation.organization.slug}`}>
             {automation.organization.name}
           </Link>
-          . Messages aren&apos;t sent from this app yet: this records the automation and how far along it is. The organization&apos;s owner sees it
-          (read-only), so only set Live once it really is.
+          . The organization&apos;s owner sees this automation read-only.{" "}
+          {automation.kind === "agent"
+            ? "Testing and Live both answer customers who write to the number; Planned and Paused don't."
+            : "Task automations are only recorded here for now; nothing runs them yet."}
         </p>
       </div>
       <Card>
         <CardHeader>
           <CardTitle>Details</CardTitle>
-          <CardDescription>Live needs the WhatsApp number, and for an agent automation the agent.</CardDescription>
+          <CardDescription>Live needs the WhatsApp number and, for an agent automation, the agent and Meta&apos;s phone number ID.</CardDescription>
         </CardHeader>
         <CardContent>
           <AutomationForm
@@ -53,6 +56,29 @@ export default async function AutomationDetailPage({ params }: { params: Promise
           />
         </CardContent>
       </Card>
+      {automation.kind === "agent" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Connect to WhatsApp</CardTitle>
+            <CardDescription>One-time setup in your Meta app (developers.facebook.com) → WhatsApp → Configuration.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            <p>
+              Webhook callback URL: <span className="font-mono">{env.APP_URL}/api/whatsapp/webhook</span>
+            </p>
+            <ul className="list-inside list-disc text-muted-foreground">
+              <li>Verify token: the value of <span className="font-mono">WHATSAPP_VERIFY_TOKEN</span> {env.WHATSAPP_VERIFY_TOKEN ? "(set)" : "(not set yet)"}</li>
+              <li>Subscribe to the <span className="font-mono">messages</span> field.</li>
+              <li>Secrets in this app: access token {env.WHATSAPP_ACCESS_TOKEN ? "set" : "NOT set"}, app secret {env.WHATSAPP_APP_SECRET ? "set" : "NOT set"}.</li>
+              <li>Paste the number&apos;s <em>Phone number ID</em> above, set the status to Testing, then message the number from a verified test phone.</li>
+            </ul>
+            <p className="text-muted-foreground">
+              Replies are free-form text and go out only within 24 hours of the customer&apos;s last message. Meta may bill for messages beyond its free allowance:
+              check its current pricing for your country before going live.
+            </p>
+          </CardContent>
+        </Card>
+      )}
       <Card className="border-destructive/40">
         <CardHeader>
           <CardTitle>Delete automation</CardTitle>

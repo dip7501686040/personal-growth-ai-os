@@ -10,6 +10,7 @@ import { callBudgetExhausted, checkNewTurn } from "@/domain/usage/quota";
 import { MAX_TURNS_PER_VISITOR_PER_DAY, bumpVisitor, visitorTurnsToday } from "@/domain/usage/guards";
 import { getOwnerUserId } from "@/lib/owner";
 import { isWebsiteLive } from "@/domain/websites/service";
+import { deliverPending } from "@/domain/whatsapp/deliver";
 import { MAX_MESSAGE_CHARS } from "../guardrails";
 import { getTurnDispatcher, notifyConversation, type ChatAgentId, type TurnParams } from "./dispatch";
 import { FALLBACK_REPLY, runAgentGraph, type ChatTurn, type LlmCall, type StepFn } from "./runner";
@@ -61,6 +62,14 @@ export interface ChatDeps {
   minGapMs?: number;
   /** Hashed address of the caller (see visitorHash); one visitor can start only so many turns a day in an organization. */
   visitor?: string;
+  /** Where the message came from. Web chats need the agent's website live; WhatsApp ones need a live automation (checked by the caller). */
+  channel?: "web" | "whatsapp";
+  /** Overrides the web conversation key: WhatsApp uses the customer's number (see domain/whatsapp/inbound.ts). */
+  externalId?: string;
+  /** WhatsApp: the business number id the customer wrote to, so replies go out from it. */
+  channelAccount?: string;
+  /** WhatsApp: Meta's id for this message, stored so a webhook retry is recognised. */
+  externalMessageId?: string;
 }
 
 type Prepared = { ok: true; params: TurnParams } | Extract<ChatResult, { ok: false }>;
@@ -75,8 +84,9 @@ export async function prepareTurn(organization: Organization, token: string, raw
 
   const def = getAgent(agentId);
   if (organization.status !== "active" || !def) return { ok: false, code: "unavailable", message: "This business's assistant isn't available right now." };
-  // The agent's website must be live: a draft or paused site has no customer chat.
-  if (!(await isWebsiteLive(organization.id, agentId))) return { ok: false, code: "unavailable", message: "This business's assistant isn't available right now." };
+  const channel = deps.channel ?? "web";
+  // A web chat needs the agent's website live: a draft or paused site has no customer chat.
+  if (channel === "web" && !(await isWebsiteLive(organization.id, agentId))) return { ok: false, code: "unavailable", message: "This business's assistant isn't available right now." };
 
   // One visitor can't spend the organization's whole allowance.
   if (deps.visitor && (await visitorTurnsToday(organization.id, deps.visitor, now)) >= MAX_TURNS_PER_VISITOR_PER_DAY) {
@@ -92,17 +102,21 @@ export async function prepareTurn(organization: Organization, token: string, raw
     return { ok: false, code: "busy", message: refusal.message };
   }
 
-  // Conversation (one per anonymous browser token).
-  const externalId = tokenHash(token, agentId);
+  // Conversation (web: one per anonymous browser token; WhatsApp: one per customer number).
+  const externalId = deps.externalId ?? tokenHash(token, agentId);
   await db
     .insert(conversations)
-    .values({ organizationId: organization.id, channel: "web", externalId })
+    .values({ organizationId: organization.id, channel, externalId, channelAccount: deps.channelAccount ?? null })
     .onConflictDoNothing();
   const [conv] = await db
     .select()
     .from(conversations)
-    .where(and(eq(conversations.organizationId, organization.id), eq(conversations.channel, "web"), eq(conversations.externalId, externalId)))
+    .where(and(eq(conversations.organizationId, organization.id), eq(conversations.channel, channel), eq(conversations.externalId, externalId)))
     .limit(1);
+  // The customer may write to a different number of the same organization later: reply from the one they used last.
+  if (deps.channelAccount && conv.channelAccount !== deps.channelAccount) {
+    await db.update(conversations).set({ channelAccount: deps.channelAccount }).where(eq(conversations.id, conv.id));
+  }
 
   const [{ n: msgCount }] = await db.select({ n: count() }).from(messages).where(eq(messages.conversationId, conv.id));
   if (msgCount >= MAX_MESSAGES_PER_CONVERSATION) return { ok: false, code: "conversation_full", message: "This chat is full. Please contact the business directly." };
@@ -130,7 +144,7 @@ export async function prepareTurn(organization: Organization, token: string, raw
     .limit(1);
   if (inFlight) return { ok: false, code: "rate_limited", message: "I'm still answering your last message — one moment." };
 
-  await db.insert(messages).values({ organizationId: organization.id, conversationId: conv.id, role: "customer", content: text });
+  await db.insert(messages).values({ organizationId: organization.id, conversationId: conv.id, role: "customer", content: text, externalId: deps.externalMessageId ?? null });
   const [run] = await db
     .insert(agentRuns)
     .values({
@@ -139,7 +153,7 @@ export async function prepareTurn(organization: Organization, token: string, raw
       agentName: agentId,
       status: "running",
       triggerSource: "manual",
-      inputSummary: { channel: "web", conversationId: conv.id, chars: text.length },
+      inputSummary: { channel, conversationId: conv.id, chars: text.length },
       startedAt: new Date(),
     })
     .returning({ id: agentRuns.id });
@@ -257,6 +271,11 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
     await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, params.conversationId));
     return id;
   });
+  // WhatsApp chats: hand the reply to WhatsApp (a no-op for web chats).
+  await step("deliver", async () => {
+    await deliverPending(params.conversationId);
+    return null;
+  });
   // Tell anyone watching the chat that the reply is in, and that this turn is over.
   await step("notify", async () => {
     await notifyConversation(params.conversationId, { type: "sync" });
@@ -295,6 +314,7 @@ export async function submitCustomerMessage(
     const message = e instanceof Error ? e.message : String(e);
     await db.update(agentRuns).set({ status: "failed", error: `Could not start: ${message}`, finishedAt: new Date() }).where(eq(agentRuns.id, prepared.params.runId));
     await db.insert(messages).values({ organizationId: organization.id, conversationId: prepared.params.conversationId, role: "agent", content: FALLBACK_REPLY, agentRunId: prepared.params.runId });
+    await deliverPending(prepared.params.conversationId);
     return { ok: true, reply: FALLBACK_REPLY, messageId: "", runId: prepared.params.runId, status: "failed" };
   }
   return { ok: true, processing: true, runId: prepared.params.runId };

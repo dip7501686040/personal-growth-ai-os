@@ -13,6 +13,7 @@ import { mapDocument } from "@/domain/knowledge/mapping";
 import { drainContextEvents } from "@/domain/ingestion/refresh";
 import { resetDemoData } from "@/domain/demo/reset";
 import { purgeOldData } from "@/domain/usage/retention";
+import { retryUndelivered } from "@/domain/whatsapp/deliver";
 
 export const maxDuration = 60;
 
@@ -68,7 +69,9 @@ const JOBS: Record<string, (userId: string) => Promise<{ id: string; status: str
     // Trims old chats, run logs and counters so the free database never fills up (see domain/usage/retention.ts).
     cleanup: async () => {
       const r = await purgeOldData();
-      return { id: "-", status: `removed ${r.chats} idle chat(s), ${r.events} log line(s), ${r.runs} old run(s), ${r.usageRows} counter row(s)` };
+      // WhatsApp replies that failed for a passing reason (Meta busy, a network blip) get another try.
+      const resent = await retryUndelivered().catch(() => 0);
+      return { id: "-", status: `removed ${r.chats} idle chat(s), ${r.events} log line(s), ${r.runs} old run(s), ${r.usageRows} counter row(s); resent ${resent} WhatsApp message(s)` };
     },
     // ── unscheduled: manual knowledge stop-gap until Phase 6's resyncKnowledge ──
     "knowledge-refresh": async (userId) => {

@@ -26,6 +26,12 @@ export const automationInputSchema = z.object({
     .max(40)
     .regex(/^[+\d\s()-]*$/, "Use digits, spaces, + ( ) and - in the phone number.")
     .default(""),
+  /** Meta's id for the number (WhatsApp Manager → API setup). Incoming messages are routed by it. */
+  phoneNumberId: z
+    .string()
+    .trim()
+    .regex(/^(\d{5,20})?$/, "The phone number ID is the long number on Meta's API setup page (digits only, not the phone number itself).")
+    .default(""),
   description: z.string().trim().max(500).default(""),
 });
 export type AutomationInput = z.infer<typeof automationInputSchema>;
@@ -94,20 +100,40 @@ export async function updateAutomation(id: string, organizationId: string, raw: 
     if (agentId && site.agentId !== agentId) return { ok: false, message: "The website is for a different agent than the automation." };
     websiteId = site.id;
   }
-  await db
-    .update(automations)
-    .set({ name: input.name, kind: input.kind, agentId, websiteId, phone: input.phone, description: input.description, updatedAt: new Date() })
-    .where(and(eq(automations.id, id), eq(automations.organizationId, organizationId)));
+  try {
+    await db
+      .update(automations)
+      .set({
+        name: input.name,
+        kind: input.kind,
+        agentId,
+        websiteId,
+        phone: input.phone,
+        phoneNumberId: input.phoneNumberId || null,
+        description: input.description,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(automations.id, id), eq(automations.organizationId, organizationId)));
+  } catch (e) {
+    const code = (e as { code?: string; cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
+    if (code === "23505") return { ok: false, message: "That phone number ID is already used by another automation." };
+    throw e;
+  }
   return { ok: true };
 }
 
-/** `live` needs the WhatsApp number (and, for an agent automation, the agent); anything else can be set freely. */
+/**
+ * `live` needs the WhatsApp number (and, for an agent automation, the agent and Meta's phone number id, which is how
+ * incoming messages find it); anything else can be set freely. For an agent automation, "being set up" and "live"
+ * both answer customers (setup is for testing with Meta's test number); paused and planned do not.
+ */
 export async function setAutomationStatus(id: string, status: AutomationStatus): Promise<Result> {
   const [row] = await db.select().from(automations).where(eq(automations.id, id)).limit(1);
   if (!row) return { ok: false, message: "Automation not found." };
   if (status === "live") {
     if (!row.phone.trim()) return { ok: false, message: "Add the WhatsApp number before making it live." };
     if (row.kind === "agent" && !row.agentId) return { ok: false, message: "Choose the agent before making it live." };
+    if (row.kind === "agent" && !row.phoneNumberId) return { ok: false, message: "Add the phone number ID from Meta before making it live." };
   }
   await db.update(automations).set({ status, updatedAt: new Date() }).where(eq(automations.id, id));
   return { ok: true };

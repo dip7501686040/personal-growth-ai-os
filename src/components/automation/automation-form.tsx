@@ -8,10 +8,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { saveAutomationAction, type AutomationFormState } from "@/app/(app)/business/automations/actions";
 
-export const AUTOMATION_STATUS_LABEL = { draft: "Planned", setup: "Being set up", live: "Live", paused: "Paused" } as const;
+export const AUTOMATION_STATUS_LABEL = { draft: "Planned", setup: "Testing", live: "Live", paused: "Paused" } as const;
 
 type Props = {
-  automation: { id: string; name: string; kind: "agent" | "task"; agentId: string | null; websiteId: string | null; phone: string; status: keyof typeof AUTOMATION_STATUS_LABEL; description: string };
+  automation: { id: string; name: string; kind: "agent" | "task"; agentId: string | null; websiteId: string | null; phone: string; phoneNumberId: string | null; status: keyof typeof AUTOMATION_STATUS_LABEL; description: string };
   /** The organization's own agents and websites: the only things it may be linked to. */
   agents: { id: string; name: string }[];
   websites: { id: string; label: string }[];
@@ -59,6 +59,10 @@ export function AutomationForm({ automation: a, agents, websites }: Props) {
       <div className="flex flex-col gap-2">
         <Label htmlFor="phone">WhatsApp number</Label>
         <Input id="phone" name="phone" defaultValue={a.phone} placeholder="+91 98765 43210" maxLength={40} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="phoneNumberId">Phone number ID (from Meta)</Label>
+        <Input id="phoneNumberId" name="phoneNumberId" defaultValue={a.phoneNumberId ?? ""} placeholder="1098765432109876" inputMode="numeric" maxLength={20} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="status">Status</Label>

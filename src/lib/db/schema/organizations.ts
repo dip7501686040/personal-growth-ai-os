@@ -165,14 +165,19 @@ export const automations = pgTable(
     agentId: text("agent_id"),
     /** Optional: the website this automation goes with (e.g. "Book on WhatsApp" next to the booking site). */
     websiteId: uuid("website_id").references(() => websites.id, { onDelete: "set null" }),
-    /** The WhatsApp number as shown to customers; free text until a number is connected. */
+    /** The WhatsApp number as shown to customers. */
     phone: text("phone").notNull().default(""),
+    /** Meta's id for that number (WhatsApp Manager → API setup). Incoming messages are routed by it. */
+    phoneNumberId: text("phone_number_id"),
     status: automationStatusEnum("status").notNull().default("draft"),
     description: text("description").notNull().default(""),
     createdAt,
     updatedAt,
   },
-  (t) => [index("automations_organization_idx").on(t.organizationId)],
+  (t) => [
+    index("automations_organization_idx").on(t.organizationId),
+    uniqueIndex("automations_phone_number_id_idx").on(t.phoneNumberId).where(sql`${t.phoneNumberId} is not null`),
+  ],
 ).enableRLS();
 
 /* ─────────────────────────── booking ─────────────────────────── */
@@ -269,6 +274,8 @@ export const conversations = pgTable(
     channel: channelEnum("channel").notNull().default("web"),
     /** Web: hash of the anonymous session token. WhatsApp: the sender's number. */
     externalId: text("external_id").notNull(),
+    /** WhatsApp: the business phone number id the customer wrote to, so replies go out from the same number. */
+    channelAccount: text("channel_account"),
     status: text("status").notNull().default("open"),
     createdAt,
     updatedAt,
@@ -297,9 +304,18 @@ export const messages = pgTable(
     content: text("content").notNull(),
     /** The agent run that produced this reply (no FK: avoids a schema import cycle). */
     agentRunId: uuid("agent_run_id"),
+    /** WhatsApp: the channel's own id for an inbound message (wamid…), so a webhook retry isn't processed twice. */
+    externalId: text("external_id"),
+    /** WhatsApp: when an outbound message (agent / owner) was handed to WhatsApp. */
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    /** WhatsApp: why an outbound message was not delivered and won't be retried. */
+    deliveryError: text("delivery_error"),
     createdAt,
   },
-  (t) => [index("messages_conversation_created_idx").on(t.conversationId, t.createdAt)],
+  (t) => [
+    index("messages_conversation_created_idx").on(t.conversationId, t.createdAt),
+    uniqueIndex("messages_organization_external_idx").on(t.organizationId, t.externalId).where(sql`${t.externalId} is not null`),
+  ],
 ).enableRLS();
 
 export const bookings = pgTable(

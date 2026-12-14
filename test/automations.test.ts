@@ -65,7 +65,7 @@ test("going live needs the WhatsApp number and, for an agent automation, the age
   const id = await made(c.auto.createAutomation(o.id, { name: "Bookings", kind: "agent" }));
   assert.equal((await c.auto.setAutomationStatus(id, "live")).ok, false); // no number
   assert.equal((await c.auto.updateAutomation(id, o.id, { name: "Bookings", kind: "agent", agentId: "booking_agent", phone: "call me" })).ok, false);
-  await c.auto.updateAutomation(id, o.id, { name: "Bookings", kind: "agent", agentId: "booking_agent", phone: "+91 98765 43210" });
+  await c.auto.updateAutomation(id, o.id, { name: "Bookings", kind: "agent", agentId: "booking_agent", phone: "+91 98765 43210", phoneNumberId: "109876543210" });
   assert.equal((await c.auto.setAutomationStatus(id, "live")).ok, true);
   assert.equal((await c.auto.getAutomation(id))?.status, "live");
   assert.equal((await c.auto.setAutomationStatus(id, "paused")).ok, true);

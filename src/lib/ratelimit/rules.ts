@@ -20,6 +20,8 @@ export const RULES = {
   public_api: { limit: 60, period: 60, by: "ip" },
   /** File downloads (each one reads storage). */
   media_files: { limit: 120, period: 60, by: "ip" },
+  /** Meta's WhatsApp webhook. Meta sends from a handful of addresses, so this is generous; it only stops a flood of forged calls. */
+  whatsapp_webhook: { limit: 300, period: 60, by: "ip" },
   /** Sign-in, magic-link and password-reset requests. */
   auth: { limit: 10, period: 60, by: "ip" },
 } as const satisfies Record<string, { limit: number; period: 10 | 60; by: "ip" | "token" }>;
@@ -47,6 +49,8 @@ export function rulesFor(method: string, pathname: string): Matched[] {
   const page = /^\/(?:o|s)\/([^/]+)/.exec(pathname);
   if (page) return isRead ? [{ rule: "public_page", slug: page[1] }] : [];
 
+  if (pathname === "/api/whatsapp/webhook") return m === "POST" || isRead ? [{ rule: "whatsapp_webhook" }] : [];
+
   if (pathname.startsWith("/api/public/")) return isRead ? [{ rule: "public_api" }] : [];
   if (pathname.startsWith("/api/media-files/")) return isRead ? [{ rule: "media_files" }] : [];
 
@@ -63,6 +67,7 @@ export function rulesFor(method: string, pathname: string): Matched[] {
 export function bodyLimitFor(method: string, pathname: string): number | null {
   if (method.toUpperCase() !== "POST") return null;
   if (/^\/api\/org\/[^/]+\/chat\/?$/.test(pathname)) return 8 * 1024; // a message is at most 2,000 characters
+  if (pathname === "/api/whatsapp/webhook") return 512 * 1024; // Meta's calls are small JSON; this only stops a huge forged body
   if (pathname === "/login" || pathname === "/reset-password") return 32 * 1024;
   return null;
 }

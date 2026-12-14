@@ -13,6 +13,8 @@ test("every public or open route maps to a rule; authenticated app routes and cr
   assert.deepEqual(rules("POST", "/api/org/acme/chat"), ["chat_post"]);
   assert.deepEqual(rules("GET", "/api/org/acme/chat"), ["chat_poll", "chat_read_ip"]);
   assert.deepEqual(rules("GET", "/api/org/acme/chat/stream"), ["chat_stream", "chat_read_ip"]);
+  assert.deepEqual(rules("POST", "/api/whatsapp/webhook"), ["whatsapp_webhook"]);
+  assert.deepEqual(rules("GET", "/api/whatsapp/webhook"), ["whatsapp_webhook"]);
   assert.deepEqual(rules("GET", "/o/acme"), ["public_page"]);
   assert.deepEqual(rules("GET", "/o/acme/anything"), ["public_page"]);
   for (const p of ["projects", "features", "content", "content-cards", "media"]) assert.deepEqual(rules("GET", `/api/public/${p}`), ["public_api"]);

@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { notifyConversation } from "@/execution-plane/graph/dispatch";
+import { deliverPending } from "@/domain/whatsapp/deliver";
 import { db } from "@/lib/db";
 import { agentRuns, approvals, catalogItems, messages, orders, type Organization } from "@/lib/db/schema";
 import { orderRef } from "./service";
@@ -71,6 +72,8 @@ export async function decideOrder(
   if (text && o.conversationId) {
     await db.insert(messages).values({ organizationId: organization.id, conversationId: o.conversationId, role: "owner", content: text });
     await notifyConversation(o.conversationId);
+    // A WhatsApp customer gets the decision there too (a no-op for web chats).
+    await deliverPending(o.conversationId).catch((e) => console.error("[whatsapp] delivery failed", e));
   }
   return { ok: true, runId: o.agentRunId ?? null };
 }
