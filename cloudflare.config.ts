@@ -121,6 +121,12 @@ export default defineConfig({
       R2_BUCKET: secret(),
       R2_FILES_BUCKET: secret(),
 
+      // WhatsApp (Business → WhatsApp). Set these with `cf workers secrets update`
+      // BEFORE the first deploy that declares them, so the deploy can inherit them.
+      WHATSAPP_ACCESS_TOKEN: secret(),
+      WHATSAPP_APP_SECRET: secret(),
+      WHATSAPP_VERIFY_TOKEN: secret(),
+
       ...optionalSecrets,
     },
   }),

@@ -37,6 +37,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const raw = await req.text();
   if (!(await verifySignature(raw, req.headers.get("x-hub-signature-256"), env.WHATSAPP_APP_SECRET))) {
+    // Usually a wrong or missing WHATSAPP_APP_SECRET on the Worker. Never log the signature or the body.
+    console.warn("[whatsapp] webhook refused: bad or missing signature", { appSecretSet: Boolean(env.WHATSAPP_APP_SECRET) });
     return new NextResponse("forbidden", { status: 403, headers: text });
   }
   let payload: unknown;
@@ -48,9 +50,13 @@ export async function POST(req: NextRequest) {
 
   // Answer Meta with 200 whatever happens to one message: a 5xx makes it re-send the whole batch (duplicates
   // are recognised, but a poison message would be retried for days).
-  for (const msg of parseInbound(payload)) {
+  const inbound = parseInbound(payload);
+  if (inbound.length === 0) console.info("[whatsapp] webhook ok, no inbound messages (status update or other event)");
+  for (const msg of inbound) {
     try {
-      await handleInboundMessage(msg);
+      // Outcome only (no phone numbers, no message text): lets you see why a message got no reply.
+      const outcome = await handleInboundMessage(msg);
+      console.info("[whatsapp] inbound", { phoneNumberId: msg.phoneNumberId, type: msg.type, outcome: outcome.status, reason: "reason" in outcome ? outcome.reason : undefined });
     } catch (e) {
       console.error("[whatsapp] inbound message failed", e instanceof Error ? e.message : e);
     }
