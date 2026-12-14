@@ -72,6 +72,8 @@ export default defineConfig({
     compatibilityDate: "2026-12-10",
     // process.env + node:* modules (crypto, buffer, ...) for Drizzle / postgres / AWS SDK.
     compatibilityFlags: ["nodejs_compat"],
+    // Workers Logs: keeps console output (the `[whatsapp]` webhook lines) so it shows in the dashboard and `cf observability tail`.
+    observability: { enabled: true },
     // Durable agent turns (src/execution-plane/worker/agent-workflow.ts). The Worker starts instances through
     // `exports.AgentTurnWorkflow` — no separate binding is needed for its own Workflow.
     exports: {
