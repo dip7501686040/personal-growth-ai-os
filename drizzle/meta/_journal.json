@@ -253,6 +253,13 @@
       "when": 1797227179965,
       "tag": "0035_whatsapp_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797252587252,
+      "tag": "0036_whatsapp_templates_onboarding",
+      "breakpoints": true
     }
   ]
 }

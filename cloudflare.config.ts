@@ -128,6 +128,7 @@ export default defineConfig({
       WHATSAPP_ACCESS_TOKEN: secret(),
       WHATSAPP_APP_SECRET: secret(),
       WHATSAPP_VERIFY_TOKEN: secret(),
+      WHATSAPP_WABA_ID: secret(),
 
       ...optionalSecrets,
     },

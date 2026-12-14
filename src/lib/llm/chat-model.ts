@@ -157,6 +157,11 @@ export async function getOrganizationModel(args: OrganizationModelArgs): Promise
     });
     const chat = factory(c, { temperature: args.temperature, callbacks: [handler] });
     if (!chat) continue;
+    // A plain call (no tools, e.g. transcribing a voice note) needs no tool-calling support.
+    if (args.tools.length === 0) {
+      models.push(chat as unknown as OrganizationModel);
+      continue;
+    }
     if (!chat.bindTools) throw new LlmError(`${c.provider}/${c.model} doesn't support tool calling`, c.provider);
     models.push(chat.bindTools(args.tools) as unknown as OrganizationModel);
   }

@@ -7,6 +7,7 @@ import { getAutomation } from "@/domain/automations/service";
 import { listWebsitesForOrganization } from "@/domain/websites/service";
 import { removeAutomationAction } from "../actions";
 import { AUTOMATION_STATUS_LABEL, AutomationForm } from "@/components/automation/automation-form";
+import { NumberOnboarding } from "@/components/automation/number-onboarding";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,12 +51,40 @@ export default async function AutomationDetailPage({ params }: { params: Promise
         </CardHeader>
         <CardContent>
           <AutomationForm
+            key={`${automation.phone}|${automation.phoneNumberId}|${automation.status}`}
             automation={{ ...automation, kind: automation.kind, status: automation.status }}
             agents={agents}
             websites={sites.map((w) => ({ id: w.id, label: `${w.agent.name} website` }))}
           />
         </CardContent>
       </Card>
+      {automation.kind === "agent" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Add the shop&apos;s own number</CardTitle>
+            <CardDescription>
+              Put the shop&apos;s WhatsApp number on the platform&apos;s account without leaving this page. Already have a number set up in Meta? Skip this and paste its Phone number ID above.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {automation.numberStep === "none" && automation.phoneNumberId ? (
+              <p className="text-sm text-muted-foreground">
+                This automation already uses the number with Phone number ID <span className="font-mono">{automation.phoneNumberId}</span> (set up in Meta by hand).
+              </p>
+            ) : (
+              <NumberOnboarding
+                automationId={automation.id}
+                numberStep={automation.numberStep}
+                phone={automation.phone}
+                phoneNumberId={automation.phoneNumberId}
+                displayName={automation.displayName}
+                nameStatus={automation.nameStatus}
+                wabaSet={Boolean(env.WHATSAPP_WABA_ID)}
+              />
+            )}
+          </CardContent>
+        </Card>
+      )}
       {automation.kind === "agent" && (
         <Card>
           <CardHeader>
@@ -68,12 +97,13 @@ export default async function AutomationDetailPage({ params }: { params: Promise
             </p>
             <ul className="list-inside list-disc text-muted-foreground">
               <li>Verify token: the value of <span className="font-mono">WHATSAPP_VERIFY_TOKEN</span> {env.WHATSAPP_VERIFY_TOKEN ? "(set)" : "(not set yet)"}</li>
-              <li>Subscribe to the <span className="font-mono">messages</span> field.</li>
+              <li>Subscribe to the <span className="font-mono">messages</span>, <span className="font-mono">message_template_status_update</span> and <span className="font-mono">phone_number_name_update</span> fields.</li>
               <li>Secrets in this app: access token {env.WHATSAPP_ACCESS_TOKEN ? "set" : "NOT set"}, app secret {env.WHATSAPP_APP_SECRET ? "set" : "NOT set"}.</li>
               <li>Paste the number&apos;s <em>Phone number ID</em> above, set the status to Testing, then message the number from a verified test phone.</li>
             </ul>
             <p className="text-muted-foreground">
-              Replies are free-form text and go out only within 24 hours of the customer&apos;s last message. Meta may bill for messages beyond its free allowance:
+              Replies are free-form text within 24 hours of the customer&apos;s last message; later, an owner&apos;s booking or order decision goes out as an approved{" "}
+              <Link className="underline" href="/business/automations/templates">message template</Link>. Meta may bill for messages beyond its free allowance:
               check its current pricing for your country before going live.
             </p>
           </CardContent>

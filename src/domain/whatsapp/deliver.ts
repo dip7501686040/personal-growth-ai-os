@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { conversations, messages } from "@/lib/db/schema";
-import { getWhatsAppSender, type WhatsAppSender } from "@/lib/whatsapp/client";
+import { getWhatsAppSender, type TemplateSend, type WhatsAppSender } from "@/lib/whatsapp/client";
+import { approvedTemplate, isTemplateKey, type MessageTemplate } from "./templates";
 
 /**
  * Hands the agent's and the owner's messages in a WhatsApp conversation to WhatsApp.
@@ -28,7 +29,7 @@ export async function deliverPending(conversationId: string, opts: { now?: Date;
   const to = conv.externalId.split(":")[0];
 
   const pending = await db
-    .select({ id: messages.id, content: messages.content })
+    .select({ id: messages.id, content: messages.content, template: messages.template })
     .from(messages)
     .where(and(eq(messages.conversationId, conv.id), inArray(messages.role, ["agent", "owner"]), isNull(messages.deliveredAt), isNull(messages.deliveryError)))
     .orderBy(asc(messages.createdAt))
@@ -49,16 +50,25 @@ export async function deliverPending(conversationId: string, opts: { now?: Date;
 
   const result = { sent: 0, failed: 0, retryable: 0 };
   for (const m of pending) {
+    // Outside the window only an approved template may be sent; the decision messages carry one.
+    let template: TemplateSend | undefined;
     if (!inWindow) {
-      console.warn("[whatsapp] deliver: outside the 24-hour reply window");
-      await db.update(messages).set({ deliveryError: OUTSIDE_WINDOW }).where(eq(messages.id, m.id));
-      result.failed++;
-      continue;
+      const t = m.template as MessageTemplate | null;
+      const approved = t && isTemplateKey(t.key) ? await approvedTemplate(t.key) : null;
+      if (!t || !approved) {
+        console.warn("[whatsapp] deliver: outside the 24-hour reply window and no approved template", { template: t?.key ?? null });
+        const why = t ? `${OUTSIDE_WINDOW}: template "${t.key}" is not approved yet` : OUTSIDE_WINDOW;
+        await db.update(messages).set({ deliveryError: why }).where(eq(messages.id, m.id));
+        result.failed++;
+        continue;
+      }
+      template = { name: approved.name, language: approved.language, params: t.params };
+      console.info("[whatsapp] deliver: outside the 24-hour window, sending as a template", { template: t.key });
     }
     // Claim the message before sending so two callers (a retry and the original) can't both send it.
     const claimed = await db.update(messages).set({ deliveredAt: now }).where(and(eq(messages.id, m.id), isNull(messages.deliveredAt))).returning({ id: messages.id });
     if (claimed.length === 0) continue;
-    const out = await send({ phoneNumberId: conv.channelAccount, to, body: m.content });
+    const out = await send({ phoneNumberId: conv.channelAccount, to, body: m.content, ...(template ? { template } : {}) });
     if (out.ok) {
       console.info("[whatsapp] deliver: sent");
       result.sent++;

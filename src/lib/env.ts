@@ -78,6 +78,8 @@ const serverEnvSchema = z.object({
   WHATSAPP_APP_SECRET: z.string().min(1).optional(),
   WHATSAPP_VERIFY_TOKEN: z.string().min(1).optional(),
   WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).optional(),
+  // The platform's WhatsApp Business Account id (digits): needed to add shop numbers and manage message templates.
+  WHATSAPP_WABA_ID: z.string().regex(/^\d{5,25}$/).optional(),
 });
 
 const optional = (v: string | undefined) => (v && v.length > 0 ? v : undefined);
@@ -113,6 +115,7 @@ const parsed = serverEnvSchema.safeParse({
   WHATSAPP_APP_SECRET: optional(process.env.WHATSAPP_APP_SECRET),
   WHATSAPP_VERIFY_TOKEN: optional(process.env.WHATSAPP_VERIFY_TOKEN),
   WHATSAPP_GRAPH_VERSION: optional(process.env.WHATSAPP_GRAPH_VERSION),
+  WHATSAPP_WABA_ID: optional(process.env.WHATSAPP_WABA_ID),
 });
 
 if (!parsed.success) {

@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { notifyConversation } from "@/execution-plane/graph/dispatch";
 import { deliverPending } from "@/domain/whatsapp/deliver";
+import { messageTemplate } from "@/domain/whatsapp/templates";
 import { db } from "@/lib/db";
 import {
   agentRuns,
@@ -75,7 +76,10 @@ export async function decideBooking(
         : opts.timedOut
           ? `Sorry — ${organization.name} didn't get back to you about your booking on ${when} (reference ${bookingRef(b.id)}), so it hasn't been confirmed. Please message us to find another time.`
           : `Sorry — ${organization.name} couldn't accept your booking on ${when} (reference ${bookingRef(b.id)}). Please message us to find another time.`;
-    await db.insert(messages).values({ organizationId: organization.id, conversationId: b.conversationId, role: "owner", content: text });
+    // The same words as an approved template, so a WhatsApp customer still gets them after the 24-hour window.
+    const key = decision === "approve" ? "booking_confirmed" : opts.timedOut ? "booking_unanswered" : "booking_declined";
+    const template = messageTemplate(key, [organization.name, when, bookingRef(b.id)]);
+    await db.insert(messages).values({ organizationId: organization.id, conversationId: b.conversationId, role: "owner", content: text, template });
     await notifyConversation(b.conversationId);
     // A WhatsApp customer gets the decision there too (a no-op for web chats).
     await deliverPending(b.conversationId).catch((e) => console.error("[whatsapp] delivery failed", e));

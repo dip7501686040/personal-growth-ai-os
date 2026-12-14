@@ -18,8 +18,11 @@ export default async function AutomationsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">WhatsApp</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           The WhatsApp automations you provide to organizations: an agent answering on WhatsApp (optionally alongside a website), or another task.
-          This is the register of what each organization has and how far along it is. Messages aren&apos;t sent from here yet, so keep the status
-          honest: owners see it.
+          Each automation has the shop&apos;s own WhatsApp number (add it right on its page), a status that owners can see, and answers customers once it is Testing or Live.{" "}
+          <Link className="underline" href="/business/automations/templates">
+            Message templates
+          </Link>{" "}
+          let owner decisions reach customers after WhatsApp&apos;s 24-hour window.
         </p>
       </div>
       <Card>

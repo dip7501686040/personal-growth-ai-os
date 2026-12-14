@@ -4,7 +4,9 @@ import { automations, messages, organizations, websites } from "@/lib/db/schema"
 import { visitorHash } from "@/domain/usage/guards";
 import { submitCustomerMessage, type ChatAgentId, type ChatDeps } from "@/execution-plane/graph/chat";
 import { getWhatsAppSender, type WhatsAppSender } from "@/lib/whatsapp/client";
-import type { InboundMessage } from "@/lib/whatsapp/payload";
+import { SILENT_TYPES, type InboundMessage } from "@/lib/whatsapp/payload";
+import { getMediaFetcher, type MediaFetcher } from "@/lib/whatsapp/media";
+import { MEDIA_TEXT_MAX, getUnderstander, type Understander } from "./media-understanding";
 
 /**
  * A customer's WhatsApp message arriving through the webhook becomes a normal agent turn, with these differences
@@ -22,9 +24,15 @@ export type InboundOutcome =
 
 export interface InboundDeps extends Pick<ChatDeps, "llm" | "now" | "minGapMs"> {
   sender?: WhatsAppSender;
+  fetchMedia?: MediaFetcher;
+  understand?: Understander;
 }
 
-const UNSUPPORTED = "Sorry, I can only read text messages here. Could you type your message?";
+const UNSUPPORTED = "Sorry, I can only read text, voice notes and photos here. Could you type your message?";
+const TOO_LARGE = "That file is too large for me to open. Could you type your message instead?";
+const CANT_OPEN = "I couldn't open that. Could you type your message instead?";
+const CANT_MAKE_OUT = "I couldn't make that out. Could you type your message instead?";
+const BUSY = "I can't listen to voice notes or look at photos right now. Could you type your message instead?";
 
 /** One conversation per customer per agent, like the web chat (the booking agent keeps the plain number). */
 export const conversationKey = (from: string, agentId: string) => (agentId === "booking_agent" ? from : `${from}:${agentId}`);
@@ -59,13 +67,41 @@ export async function handleInboundMessage(msg: InboundMessage, deps: InboundDep
   if (seen) return { status: "duplicate" };
 
   const reply = (body: string) => send({ phoneNumberId: msg.phoneNumberId, to: msg.from, body });
-  if (msg.type !== "text" || !msg.text) {
+  // A reaction emoji or a system notice isn't a question: never answer it.
+  if (SILENT_TYPES.has(msg.type)) return { status: "ignored", reason: `${msg.type} message` };
+
+  // What the customer said, in words: typed text, a tapped button or shared location, a caption, or what a
+  // voice note or photo says (see media-understanding.ts).
+  let text = msg.text;
+  if (msg.media && (msg.type === "audio" || msg.type === "image")) {
+    const kind = msg.type;
+    const file = await (deps.fetchMedia ?? getMediaFetcher())(msg.media.id, kind);
+    if (!file.ok) {
+      await reply(file.reason === "too_large" ? TOO_LARGE : CANT_OPEN);
+      return { status: "unsupported" };
+    }
+    let described: string | null;
+    try {
+      described = await (deps.understand ?? getUnderstander())({ organization, kind, mime: file.mime, bytes: file.bytes });
+    } catch (e) {
+      console.error("[whatsapp] could not read a media message", e instanceof Error ? e.message : e);
+      await reply(BUSY);
+      return { status: "unsupported" };
+    }
+    if (!described) {
+      await reply(CANT_MAKE_OUT);
+      return { status: "unsupported" };
+    }
+    const label = kind === "image" ? "Photo" : msg.media.voice ? "Voice message" : "Audio message";
+    text = `[${label}] ${described.slice(0, MEDIA_TEXT_MAX)}${msg.text ? ` Caption: ${msg.text}` : ""}`;
+  }
+  if (!text) {
     await reply(UNSUPPORTED);
     return { status: "unsupported" };
   }
 
   const agentId = automation.agentId as ChatAgentId;
-  const result = await submitCustomerMessage(organization, msg.from, msg.text, {
+  const result = await submitCustomerMessage(organization, msg.from, text, {
     agentId,
     channel: "whatsapp",
     externalId: conversationKey(msg.from, agentId),

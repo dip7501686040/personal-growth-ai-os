@@ -200,6 +200,10 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
 
   const loaded = await step("load", async () => {
     const [organization] = await db.select().from(organizations).where(eq(organizations.id, params.organizationId)).limit(1);
+    const [conv] = await db.select({ channel: conversations.channel, externalId: conversations.externalId }).from(conversations).where(eq(conversations.id, params.conversationId)).limit(1);
+    // WhatsApp conversations are keyed by the customer's number ("<number>" or "<number>:<agent>").
+    const digits = conv?.channel === "whatsapp" ? conv.externalId.split(":")[0].replace(/\D/g, "") : "";
+    const customer = digits.length >= 7 && digits.length <= 15 ? { channel: "whatsapp" as const, phone: `+${digits}` } : undefined;
     const rows = await db
       .select({ role: messages.role, content: messages.content })
       .from(messages)
@@ -209,7 +213,7 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
     const history: ChatTurn[] = rows
       .reverse()
       .flatMap((r) => (r.role === "customer" || r.role === "agent" || r.role === "owner" ? [{ role: r.role, content: r.content }] : []));
-    return { organization, history };
+    return { organization, history, customer };
   });
   // Across a Workflow step boundary dates arrive as ISO strings; nothing the agent reads from the organization is a date.
   const organization = loaded.organization as Organization | undefined;
@@ -234,6 +238,7 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
       conversationId: params.conversationId,
       runId: params.runId,
       history: loaded.history,
+      customer: loaded.customer,
       now: new Date(params.nowIso),
       llm: opts.llm ?? defaultLlm(organization, params.runId, getOwnerUserId, params.agentId),
       emit,

@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/access";
 import { db } from "@/lib/db";
 import { organizations } from "@/lib/db/schema";
 import { createAutomation, getAutomation, removeAutomation, setAutomationStatus, updateAutomation } from "@/domain/automations/service";
+import { addNumber, refreshNumber, registerNumber, requestCode, verifyAndRegister } from "@/domain/whatsapp/numbers";
 
 /** Platform-admin actions for WhatsApp automations; each re-checks the caller is the admin. Owners see theirs read-only. */
 
@@ -56,4 +57,51 @@ export async function removeAutomationAction(formData: FormData): Promise<void> 
   await removeAutomation(automation.id);
   refresh(automation.organization.slug);
   redirect("/business/automations");
+}
+
+/* ───────────────────────── adding the shop's own number ───────────────────────── */
+// Each step is one call to Meta (see domain/whatsapp/numbers.ts); the admin sees Meta's own answer if it refuses.
+
+async function numberStep(formData: FormData, run: (id: string) => Promise<{ ok: boolean; message?: string }>, done: string): Promise<AutomationFormState> {
+  await requireAdmin();
+  const id = z.uuid().safeParse(formData.get("automationId"));
+  if (!id.success) return { ok: false, message: "Invalid request." };
+  const current = await getAutomation(id.data);
+  if (!current) return { ok: false, message: "Automation not found." };
+  const out = await run(current.id);
+  refresh(current.organization.slug, current.id);
+  return out.ok ? { ok: true, message: done } : { ok: false, message: out.message ?? "Meta refused." };
+}
+
+export async function addNumberAction(_prev: AutomationFormState, formData: FormData): Promise<AutomationFormState> {
+  return numberStep(
+    formData,
+    (id) => addNumber(id, { countryCode: String(formData.get("countryCode") ?? ""), phone: String(formData.get("phone") ?? ""), displayName: String(formData.get("displayName") ?? "") }),
+    "Number added. Meta is reviewing the display name. Next: send the verification code.",
+  );
+}
+
+export async function requestCodeAction(_prev: AutomationFormState, formData: FormData): Promise<AutomationFormState> {
+  return numberStep(formData, (id) => requestCode(id, formData.get("method") === "VOICE" ? "VOICE" : "SMS"), "Code requested. Meta is sending it to the shop's number now.");
+}
+
+export async function verifyNumberAction(_prev: AutomationFormState, formData: FormData): Promise<AutomationFormState> {
+  const pin = String(formData.get("pin") ?? "").trim();
+  return numberStep(formData, (id) => verifyAndRegister(id, String(formData.get("code") ?? ""), pin || undefined), "Verified and registered. The number is ready: set the status to Testing and send it a message.");
+}
+
+export async function registerNumberAction(_prev: AutomationFormState, formData: FormData): Promise<AutomationFormState> {
+  const pin = String(formData.get("pin") ?? "").trim();
+  return numberStep(formData, (id) => registerNumber(id, pin || undefined), "Registered. The number is ready.");
+}
+
+export async function refreshNumberAction(_prev: AutomationFormState, formData: FormData): Promise<AutomationFormState> {
+  return numberStep(
+    formData,
+    async (id) => {
+      const r = await refreshNumber(id);
+      return r.ok ? { ok: true } : r;
+    },
+    "Status refreshed from Meta.",
+  );
 }

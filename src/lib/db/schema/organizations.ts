@@ -169,6 +169,12 @@ export const automations = pgTable(
     phone: text("phone").notNull().default(""),
     /** Meta's id for that number (WhatsApp Manager → API setup). Incoming messages are routed by it. */
     phoneNumberId: text("phone_number_id"),
+    /** The name customers should see for the number (Meta reviews it); the shop's name. */
+    displayName: text("display_name").notNull().default(""),
+    /** How far adding the number to the platform's WhatsApp account has got: none → added → code_sent → registered. */
+    numberStep: text("number_step").notNull().default("none"),
+    /** Meta's review of the display name (from the phone_number_name_update webhook or a status refresh). */
+    nameStatus: text("name_status"),
     status: automationStatusEnum("status").notNull().default("draft"),
     description: text("description").notNull().default(""),
     createdAt,
@@ -261,6 +267,27 @@ export const organizationCustomers = pgTable(
   (t) => [index("organization_customers_organization_phone_idx").on(t.organizationId, t.phone)],
 ).enableRLS();
 
+/**
+ * The platform's WhatsApp message templates: the fixed texts (booking confirmed, order ready…) that may be sent
+ * after the 24-hour reply window. One row per template once it has been submitted to Meta; Meta approves each.
+ */
+export const whatsappTemplates = pgTable(
+  "whatsapp_templates",
+  {
+    /** Our key and Meta's template name (lowercase, underscores). */
+    key: text("key").primaryKey(),
+    language: text("language").notNull().default("en"),
+    category: text("category").notNull().default("UTILITY"),
+    body: text("body").notNull(),
+    /** draft | pending | approved | rejected | paused | disabled */
+    status: text("status").notNull().default("draft"),
+    metaTemplateId: text("meta_template_id"),
+    reason: text("reason"),
+    createdAt,
+    updatedAt,
+  },
+).enableRLS();
+
 export const conversations = pgTable(
   "conversations",
   {
@@ -310,6 +337,8 @@ export const messages = pgTable(
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
     /** WhatsApp: why an outbound message was not delivered and won't be retried. */
     deliveryError: text("delivery_error"),
+    /** WhatsApp: the approved template that carries this message when the 24-hour reply window has closed ({ key, params }). */
+    template: jsonb("template"),
     createdAt,
   },
   (t) => [

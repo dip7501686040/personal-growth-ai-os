@@ -72,6 +72,7 @@ export function OrganizationNav({
           link(`${base}/agents/${a.slug}`, a.label, pathname.startsWith(`${base}/agents/${a.slug}`)),
         )}
         <p className="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Organization</p>
+        {link(`${base}/conversations`, "Conversations", pathname.startsWith(`${base}/conversations`))}
         {link(`${base}/usage`, "Usage", pathname.startsWith(`${base}/usage`))}
         {canManage && link(`${base}/settings`, "Setup", pathname.startsWith(`${base}/settings`))}
       </nav>

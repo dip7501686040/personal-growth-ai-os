@@ -72,7 +72,7 @@ only recorded (nothing runs it yet).
 **Flow.** Meta posts every inbound message to `POST /api/whatsapp/webhook` (`src/app/api/whatsapp/webhook/route.ts`):
 
 1. The call is refused unless `X-Hub-Signature-256` is a valid HMAC of the raw body with `WHATSAPP_APP_SECRET`.
-2. `parseInbound` keeps text messages; `handleInboundMessage` finds the automation by `metadata.phone_number_id`
+2. `parseInbound` keeps customer messages; `handleInboundMessage` finds the automation by `metadata.phone_number_id`
    (status *Testing* or *Live*, agent assigned, organization active) and drops a message Meta delivered twice (`messages.external_id`).
 3. The message becomes a normal agent turn (`submitCustomerMessage`, channel `whatsapp`): same quotas, per-customer cap and
    per-organization metering as the web chat, durable on a Workflow when available. The conversation is keyed by the customer's
@@ -81,15 +81,45 @@ only recorded (nothing runs it yet).
    decision is sent the same way. Sends are retried (the nightly cleanup also retries); a refusal from Meta is stored in
    `messages.delivery_error`.
 
-**Limits to know.** Free-form text only inside 24 hours of the customer's last message; later messages are not sent and are marked
-(`delivery_error`) — approved message templates (for e.g. a next-day booking confirmation) are not built. Only text is understood
-(other types get a "please type" reply). Meta's per-message pricing applies beyond its free allowance; a web chat is unaffected.
+**What the agent understands.** Text, a tapped button or list choice, a shared location (as a sentence), a media caption, and
+**voice notes and photos**: `src/lib/whatsapp/media.ts` downloads the file (Meta's media id → short-lived URL → bytes, with the
+access token; capped at 3 MB), `domain/whatsapp/media-understanding.ts` asks Gemini to transcribe it (voice) or describe it (photo) in
+one metered call (counts against the organization's daily AI allowance, `{type:"media", mimeType, data}` block, no tools), and the
+result stands in for the message (`[Voice message] …`, `[Photo] … Caption: …`). Too large / unreadable / allowance used up → a
+polite "please type" reply, no agent call. Reactions are never answered; videos and documents without a caption get the same
+"please type" reply. The agent is told the customer's verified WhatsApp number and uses it for bookings and orders.
 
-**Setup (once).** In the Meta app: add the WhatsApp product, put the business number(s) under your business account, create a
-system-user access token, set the webhook to `<APP_URL>/api/whatsapp/webhook` with the verify token, subscribe to `messages`.
-Set the secrets `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` (optional `WHATSAPP_GRAPH_VERSION`,
-default v23.0). Then per organization: Business → WhatsApp → the automation → paste the **phone number ID**, status *Testing*, and
-message the number from a verified test phone; set *Live* when it works.
+**The 24-hour window and templates.** Free-form text is allowed only within 24 hours of the customer's last message. The owner's
+decisions (booking confirmed/declined, order accepted/ready/…) often come later, so each carries a **template**
+(`messages.template` = `{key, params}`; definitions in `domain/whatsapp/templates.ts`, submitted from Business → WhatsApp →
+Templates). `deliverPending` sends plain text inside the window; outside it sends the template if Meta has approved it
+(`whatsapp_templates.status = approved`), else marks the message `delivery_error` (the owner can "Send again" from
+Conversations once it is approved). The agent's own free-form replies are never templated (a reply is always inside the window).
+Template status arrives on the webhook (`message_template_status_update`) or by "Check status". Language is English only for now.
+
+**Rejected token.** A 401 / Meta code 190 keeps the reply for a retry (nightly cleanup, or "Send again"); other 4xx are final.
+
+**Conversations.** Each organization has `/org/<slug>/conversations`: every chat (web and WhatsApp), the full thread, and for
+WhatsApp whether each reply was sent, waiting or refused (with Meta's reason). Owners and the admin can resend.
+
+**Adding a shop's number (platform-owned account).** Each shop gets its own number under the platform's WhatsApp Business Account
+(`WHATSAPP_WABA_ID`), with the shop's name as display name. Business → WhatsApp → the automation → "Add the shop's own number"
+(`domain/whatsapp/numbers.ts`): add the number (`POST /<waba>/phone_numbers`) → send the code (`request_code`) → verify
+(`verify_code`) → register (`register`, random PIN used once and not stored; an existing PIN can be entered). The Phone number ID is
+saved on the automation, the status moves to *Testing*, and Meta's display-name review (`phone_number_name_update` webhook, or
+"Check the name review") is shown. A number set up by hand in Meta can still be used by pasting its Phone number ID.
+Embedded Signup (each shop connecting its own WhatsApp account) is not built; it needs Meta Tech Provider approval first.
+
+**Limits to know.** Meta's per-message pricing applies beyond its free allowance, billed to the platform's account (bill the shops
+accordingly); a web chat is unaffected. Customers see the shop's name instead of the number only once Meta approves the display name.
+
+**Setup (once).** In the Meta app: add the WhatsApp product, create a system-user access token (never expires), set the webhook to
+`<APP_URL>/api/whatsapp/webhook` with the verify token, subscribe to `messages`, `message_template_status_update` and
+`phone_number_name_update`, and subscribe the app to the account (`POST /<waba>/subscribed_apps`). Set the secrets
+`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_WABA_ID` (optional `WHATSAPP_GRAPH_VERSION`,
+default v23.0) in `.env` and on the Worker (`cf workers secrets update <NAME> --worker personal-growth-ai-os --text …`; the first
+three plus `WHATSAPP_WABA_ID` are declared in `cloudflare.config.ts`, so set them before deploying). Workers Logs are on, and the
+webhook logs one `[whatsapp]` line per message (outcome only, no numbers or text).
 
 ## Organization booking agent (milestone 2)
 

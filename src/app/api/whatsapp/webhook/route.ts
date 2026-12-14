@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
 import { verifySignature } from "@/lib/whatsapp/signature";
-import { parseInbound } from "@/lib/whatsapp/payload";
+import { parseAccountEvents, parseInbound } from "@/lib/whatsapp/payload";
+import { applyTemplateStatus } from "@/domain/whatsapp/templates";
+import { applyNameUpdate } from "@/domain/whatsapp/numbers";
 import { handleInboundMessage } from "@/domain/whatsapp/inbound";
 
 /**
@@ -50,8 +52,27 @@ export async function POST(req: NextRequest) {
 
   // Answer Meta with 200 whatever happens to one message: a 5xx makes it re-send the whole batch (duplicates
   // are recognised, but a poison message would be retried for days).
+  // Meta telling us about our own account: a template approved or rejected, a display name reviewed.
+  const events = parseAccountEvents(payload);
+  for (const t of events.templates) {
+    try {
+      const r = await applyTemplateStatus({ event: t.event, name: t.name, language: t.language, reason: t.reason, templateId: t.templateId });
+      console.info("[whatsapp] template update", { name: t.name, event: t.event, result: r });
+    } catch (e) {
+      console.error("[whatsapp] template update failed", e instanceof Error ? e.message : e);
+    }
+  }
+  for (const n of events.names) {
+    try {
+      const r = await applyNameUpdate(n);
+      console.info("[whatsapp] display name review", { decision: n.decision, result: r });
+    } catch (e) {
+      console.error("[whatsapp] display name update failed", e instanceof Error ? e.message : e);
+    }
+  }
+
   const inbound = parseInbound(payload);
-  if (inbound.length === 0) console.info("[whatsapp] webhook ok, no inbound messages (status update or other event)");
+  if (inbound.length === 0 && events.templates.length === 0 && events.names.length === 0) console.info("[whatsapp] webhook ok, no inbound messages (status update or other event)");
   for (const msg of inbound) {
     try {
       // Outcome only (no phone numbers, no message text): lets you see why a message got no reply.

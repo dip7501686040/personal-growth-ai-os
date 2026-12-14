@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { notifyConversation } from "@/execution-plane/graph/dispatch";
 import { deliverPending } from "@/domain/whatsapp/deliver";
+import { messageTemplate, type MessageTemplate, type TemplateKey } from "@/domain/whatsapp/templates";
 import { db } from "@/lib/db";
 import { agentRuns, approvals, catalogItems, messages, orders, type Organization } from "@/lib/db/schema";
 import { orderRef } from "./service";
@@ -37,6 +38,12 @@ function customerMessage(organization: Organization, d: OrderDecision, ref: stri
   }
 }
 
+/** The approved-template version of customerMessage, for WhatsApp chats past the 24-hour window. */
+function customerTemplate(organization: Organization, d: OrderDecision, ref: string, timedOut = false): MessageTemplate | null {
+  const key: TemplateKey | null = timedOut ? "order_unanswered" : d === "accept" ? "order_accepted" : d === "reject" ? "order_rejected" : d === "ready" ? "order_ready" : d === "cancel" ? "order_cancelled" : null;
+  return key ? messageTemplate(key, [organization.name, ref]) : null;
+}
+
 export async function decideOrder(
   organization: Organization,
   orderId: string,
@@ -70,7 +77,8 @@ export async function decideOrder(
 
   const text = o.conversationId ? customerMessage(organization, decision, orderRef(o.id), o.fulfillment, opts.timedOut) : null;
   if (text && o.conversationId) {
-    await db.insert(messages).values({ organizationId: organization.id, conversationId: o.conversationId, role: "owner", content: text });
+    const template = customerTemplate(organization, decision, orderRef(o.id), opts.timedOut);
+    await db.insert(messages).values({ organizationId: organization.id, conversationId: o.conversationId, role: "owner", content: text, template });
     await notifyConversation(o.conversationId);
     // A WhatsApp customer gets the decision there too (a no-op for web chats).
     await deliverPending(o.conversationId).catch((e) => console.error("[whatsapp] delivery failed", e));
