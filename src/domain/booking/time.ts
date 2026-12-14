@@ -1,6 +1,6 @@
 /**
- * Time-zone helpers built on Intl (no date library). A shop's opening hours and
- * a customer's "tomorrow at 4pm" are wall-clock times in the shop's zone; the
+ * Time-zone helpers built on Intl (no date library). An organization's opening hours and
+ * a customer's "tomorrow at 4pm" are wall-clock times in the organization's zone; the
  * database stores UTC instants.
  */
 

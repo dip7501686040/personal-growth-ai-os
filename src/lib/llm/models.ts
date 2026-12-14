@@ -47,7 +47,7 @@ export const MODEL_LADDER: Record<AgentName, ModelChoice[]> = {
   activity_analyzer: [OPENAI_BEST, OPENAI_CHEAP, GEMINI_LITE],
   // Structured extraction from repos/conversations — cheap Gemini first.
   extractor: [GEMINI_LITE, GEMINI_BEST, OPENAI_CHEAP],
-  // Customer-facing shop agents: many short calls, so the cheap high-quota model first.
+  // Customer-facing organization agents: many short calls, so the cheap high-quota model first.
   booking_agent: [GEMINI_LITE, GEMINI_BEST, OPENAI_CHEAP],
   order_agent: [GEMINI_LITE, GEMINI_BEST, OPENAI_CHEAP],
 };

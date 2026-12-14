@@ -24,6 +24,9 @@ const ROOT_FILE_PATHS: Record<string, string> = {
 /** Paths served from the assets folder without the Worker, even though a pattern above would match them. */
 export const STATIC_EXCLUSIONS = ["!/_next/static/*", "!/*/_next/static/*", "!/widget.js", "!/*.svg"] as const;
 
+/** Paths that only redirect (next.config.ts), so they aren't folders in src/app but must still start the Worker. */
+export const LEGACY_PREFIXES = ["/s", "/shop"] as const;
+
 export function workerFirstPatterns(appDir: string): string[] {
   const patterns = new Set<string>(["/", "/_next/*"]);
   for (const entry of readdirSync(appDir, { withFileTypes: true })) {
@@ -48,7 +51,7 @@ export function workerFirstPatterns(appDir: string): string[] {
 
 /** The full `run_worker_first` value: the allowlist, then the static exclusions. */
 export function runWorkerFirst(appDir: string): string[] {
-  const allow = workerFirstPatterns(appDir);
+  const allow = [...workerFirstPatterns(appDir), ...LEGACY_PREFIXES.flatMap((p) => [p, `${p}/*`])];
   return allow.includes("/*") ? ["/*", ...STATIC_EXCLUSIONS] : [...allow, ...STATIC_EXCLUSIONS];
 }
 

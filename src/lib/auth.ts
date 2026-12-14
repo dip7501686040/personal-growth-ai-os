@@ -8,9 +8,9 @@ export async function getCurrentUser(): Promise<User | null> {
 
 /**
  * Returns the signed-in user of the *personal app* (platform admin or the demo
- * account), or redirects: to /login when signed out, to their shop when they are
- * a shop owner. This is the single choke point for every page, server action and
- * API route of the personal app, so a shop owner who obtains one of its action
+ * account), or redirects: to /login when signed out, to their organization when they are
+ * an organization owner. This is the single choke point for every page, server action and
+ * API route of the personal app, so an organization owner who obtains one of its action
  * ids still can't use it.
  */
 export async function requireUser(): Promise<User> {

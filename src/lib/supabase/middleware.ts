@@ -11,7 +11,7 @@ const PROTECTED_PREFIXES = [
   "/career",
   "/content",
   "/business",
-  "/shop",
+  "/org",
   "/approvals",
   "/activity",
 ];

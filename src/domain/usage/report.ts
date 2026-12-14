@@ -4,12 +4,12 @@ import { agentRuns } from "@/lib/db/schema";
 import { addDays } from "@/domain/booking/time";
 import { quotaDay } from "@/lib/llm/quota-day";
 import { METRICS, usageHistory, type DailyCounts, type Metric } from "./meter";
-import { shopQuotaSummary, type ShopQuotaSummary } from "./quota";
+import { organizationQuotaSummary, type OrganizationQuotaSummary } from "./quota";
 
 export type AgentRunStats = { agentName: string; runs: number; failed: number; waiting: number };
 
-export type ShopUsageReport = {
-  summary: ShopQuotaSummary;
+export type OrganizationUsageReport = {
+  summary: OrganizationQuotaSummary;
   /** Oldest first, today last. */
   week: { day: string; counts: DailyCounts }[];
   /** Totals over the last 30 quota days. */
@@ -23,12 +23,12 @@ const sumCounts = (rows: { counts: DailyCounts }[]): DailyCounts => {
   return out;
 };
 
-/** Everything the owner's Usage page shows, for one shop. `agentId` picks which platform pool decides "closed". */
-export async function shopUsageReport(shopId: string, agentId: string, now: Date = new Date()): Promise<ShopUsageReport> {
+/** Everything the owner's Usage page shows, for one organization. `agentId` picks which platform pool decides "closed". */
+export async function organizationUsageReport(organizationId: string, agentId: string, now: Date = new Date()): Promise<OrganizationUsageReport> {
   const since = new Date(now.getTime() - 7 * 86_400_000);
   const [summary, history, runs] = await Promise.all([
-    shopQuotaSummary(shopId, agentId, now),
-    usageHistory(shopId, 30, now),
+    organizationQuotaSummary(organizationId, agentId, now),
+    usageHistory(organizationId, 30, now),
     db
       .select({
         agentName: agentRuns.agentName,
@@ -37,7 +37,7 @@ export async function shopUsageReport(shopId: string, agentId: string, now: Date
         waiting: sql<number>`count(*) filter (where ${agentRuns.status} = 'waiting_for_approval')::int`,
       })
       .from(agentRuns)
-      .where(and(eq(agentRuns.shopId, shopId), gte(agentRuns.createdAt, since)))
+      .where(and(eq(agentRuns.organizationId, organizationId), gte(agentRuns.createdAt, since)))
       .groupBy(agentRuns.agentName),
   ]);
   return {

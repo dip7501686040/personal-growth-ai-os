@@ -2,7 +2,7 @@ import {
   cancelBookingTool,
   checkAvailability,
   createBookingTool,
-  getShopInfo,
+  getOrganizationInfo,
   listServices,
   lookupBookingTool,
   rescheduleBookingTool,
@@ -11,7 +11,7 @@ import { cancelOrderTool, listCatalogTool, lookupOrderTool, placeOrderTool, pric
 import type { ToolDef } from "./types";
 
 const ALL: ToolDef<never>[] = [
-  getShopInfo,
+  getOrganizationInfo,
   listServices,
   checkAvailability,
   createBookingTool,

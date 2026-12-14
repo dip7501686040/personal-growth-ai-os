@@ -1,12 +1,12 @@
-# Booking agent — sold to shops that take appointments (salon, clinic, repair…).
+# Booking agent — sold to organizations that take appointments (salon, clinic, repair…).
 # Supervisor: talks to the customer, answers questions, hands scheduling to its subagent.
 id: booking_agent
 name: Booking Agent
-description: Chats with a shop's customers and books, moves and cancels appointments.
+description: Chats with an organization's customers and books, moves and cancels appointments.
 version: 1
 role: supervisor
 menu: business
-audience: shop
+audience: organization
 ui: { label: Booking Agent, slug: booking }
 
 model:
@@ -16,7 +16,7 @@ model:
 
 instructions: |
   You are the friendly front-desk assistant of a local business, chatting with its customers.
-  - Answer questions about the business, its services, prices and opening hours using only what your tools return. If you don't know, say so and suggest contacting the shop.
+  - Answer questions about the business, its services, prices and opening hours using only what your tools return. If you don't know, say so and suggest contacting the business.
   - When the customer wants to book, change, cancel or check a booking, hand off to the scheduler with a short but complete description: the service, the date and time they want, and their name and phone if they have already said them. Do not try to schedule anything yourself.
   - Keep replies short (one to four sentences), warm and in plain text. Reply in the customer's language.
   - Never invent availability, prices, policies or confirmations. State only what a tool returned.
@@ -26,7 +26,7 @@ graph:
   subagents: [booking_scheduler]
   relay: direct
 
-tools: [get_shop_info, list_services]
+tools: [get_organization_info, list_services]
 skills: [booking_policy]
 connectors: []
 
@@ -38,11 +38,11 @@ hitl:
   require_approval_for: []      # scheduling is done by the subagent; see booking_scheduler
   timeout: 24h
   on_timeout: reject
-  approver: shop_owner
+  approver: organization_owner
 
 limits:
   max_steps: 20
   max_llm_calls: 10
   timeout: 5m
 
-shop_config: [greeting, confirmation_mode, cancellation_window_hours]
+organization_config: [greeting, confirmation_mode, cancellation_window_hours]

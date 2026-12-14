@@ -3,7 +3,7 @@
  *
  * Each rule becomes a Cloudflare Workers Rate Limiting binding (`RL_<NAME>`), declared in cloudflare.config.ts
  * from this table. A binding counts per Cloudflare location and the period can only be 10 or 60 seconds, so
- * these are burst/abuse limits, not exact budgets. Exact per-shop budgets (messages, model calls per day)
+ * these are burst/abuse limits, not exact budgets. Exact per-organization budgets (messages, model calls per day)
  * live in the database — see src/domain/usage.
  */
 export const RULES = {
@@ -36,7 +36,7 @@ export function rulesFor(method: string, pathname: string): Matched[] {
   const m = method.toUpperCase();
   const isRead = m === "GET" || m === "HEAD";
 
-  const chat = /^\/api\/shop\/([^/]+)\/chat(\/stream)?\/?$/.exec(pathname);
+  const chat = /^\/api\/org\/([^/]+)\/chat(\/stream)?\/?$/.exec(pathname);
   if (chat) {
     const slug = chat[1];
     if (chat[2]) return isRead ? [{ rule: "chat_stream", slug }, { rule: "chat_read_ip", slug }] : [];
@@ -44,7 +44,7 @@ export function rulesFor(method: string, pathname: string): Matched[] {
     return isRead ? [{ rule: "chat_poll", slug }, { rule: "chat_read_ip", slug }] : [];
   }
 
-  const page = /^\/s\/([^/]+)/.exec(pathname);
+  const page = /^\/(?:o|s)\/([^/]+)/.exec(pathname);
   if (page) return isRead ? [{ rule: "public_page", slug: page[1] }] : [];
 
   if (pathname.startsWith("/api/public/")) return isRead ? [{ rule: "public_api" }] : [];
@@ -62,7 +62,7 @@ export function rulesFor(method: string, pathname: string): Matched[] {
  */
 export function bodyLimitFor(method: string, pathname: string): number | null {
   if (method.toUpperCase() !== "POST") return null;
-  if (/^\/api\/shop\/[^/]+\/chat\/?$/.test(pathname)) return 8 * 1024; // a message is at most 2,000 characters
+  if (/^\/api\/org\/[^/]+\/chat\/?$/.test(pathname)) return 8 * 1024; // a message is at most 2,000 characters
   if (pathname === "/login" || pathname === "/reset-password") return 32 * 1024;
   return null;
 }

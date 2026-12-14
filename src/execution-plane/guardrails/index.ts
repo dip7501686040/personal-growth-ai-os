@@ -44,7 +44,7 @@ export type ToolEffect = {
 };
 
 const CLAIM_CONFIRMED =
-  /\b(?:is|are|has been|have been|now|been|got)\s+(?:now\s+)?(?:booked|confirmed|scheduled|accepted)\b|\bi(?:'ve| have)\s+(?:booked|scheduled|confirmed)\b|\byou(?:'re| are)\s+(?:all set|booked|confirmed)\b|\b(?:booking|order) (?:is )?confirmed\b|\b(?:shop|owner) (?:has )?(?:confirmed|accepted)\b/i;
+  /\b(?:is|are|has been|have been|now|been|got)\s+(?:now\s+)?(?:booked|confirmed|scheduled|accepted)\b|\bi(?:'ve| have)\s+(?:booked|scheduled|confirmed)\b|\byou(?:'re| are)\s+(?:all set|booked|confirmed)\b|\b(?:booking|order) (?:is )?confirmed\b|\b(?:organization|owner) (?:has )?(?:confirmed|accepted)\b/i;
 const CLAIM_CANCELLED = /\b(?:has been|have been|is now|i(?:'ve| have))\s+cancell?ed\b|\bcancell?ed (?:your|the) (?:booking|appointment|order)\b/i;
 const CLAIM_MOVED = /\b(?:has been|have been|is now|i(?:'ve| have))\s+(?:rescheduled|moved|changed)\b/i;
 const CLAIM_ORDER_PLACED = /\bi(?:'ve| have)\s+(?:placed|submitted|sent)\b|\border (?:has been|was|is now)\s+(?:placed|submitted|sent)\b/i;
@@ -52,7 +52,7 @@ const CLAIM_ORDER_PLACED = /\bi(?:'ve| have)\s+(?:placed|submitted|sent)\b|\bord
 /**
  * The model's reply may only say a booking or order was made, moved or cancelled if a tool
  * actually did it in this run — otherwise a customer would turn up (or wait) for nothing.
- * "Confirmed"/"accepted" is only allowed once the shop has really decided (seen via a status lookup).
+ * "Confirmed"/"accepted" is only allowed once the organization has really decided (seen via a status lookup).
  */
 export function policyCheck(reply: string, effects: ToolEffect[]): { ok: true } | { ok: false; problem: string } {
   const has = (e: ToolEffect["effect"]) => effects.some((x) => x.effect === e);
@@ -61,7 +61,7 @@ export function policyCheck(reply: string, effects: ToolEffect[]): { ok: true } 
     return {
       ok: false,
       problem: effects.some((x) => x.pending)
-        ? "You said it is confirmed/accepted, but it is still waiting for the shop's approval. Say the request was received and the shop will confirm."
+        ? "You said it is confirmed/accepted, but it is still waiting for the business's approval. Say the request was received and the business will confirm."
         : "You said something is confirmed but no tool confirmed it in this conversation turn. Only state what a tool returned.",
     };
   }

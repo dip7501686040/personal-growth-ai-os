@@ -1,18 +1,18 @@
 import type { ZodType } from "zod";
-import type { Shop } from "@/lib/db/schema";
+import type { Organization } from "@/lib/db/schema";
 
 /**
- * What a tool may know. The shop, conversation and run come from the server —
- * a model can't pick another shop by writing an id into its arguments.
+ * What a tool may know. The organization, conversation and run come from the server —
+ * a model can't pick another organization by writing an id into its arguments.
  */
 export type ToolContext = {
-  shop: Shop;
+  organization: Organization;
   conversationId: string;
   runId: string;
   now: Date;
   /** Stable per (conversation, tool, arguments): a retried call can't double-write. */
   idempotencyKey: string;
-  /** The agent whose graph is calling (a shop can have both agents). */
+  /** The agent whose graph is calling (an organization can have both agents). */
   agentId: string;
   /** This tool's limits from the agent's YAML (guardrails.tool_call). */
   limits?: { max_amount?: number };
@@ -24,7 +24,7 @@ export type ToolOutcome = {
   data: Record<string, unknown>;
   /** Set when a write succeeded, so the output guardrail can check the reply's claims. */
   effect?: "booking_created" | "booking_rescheduled" | "booking_cancelled" | "booking_status" | "order_placed" | "order_cancelled" | "order_status";
-  /** The write is waiting for the shop owner to approve it. */
+  /** The write is waiting for the organization owner to approve it. */
   needsApproval?: boolean;
 };
 

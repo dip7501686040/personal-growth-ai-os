@@ -9,11 +9,11 @@ the execution plane turns them into LangGraph graphs and enforces the guardrails
   fails if the generated file is out of date.
 - A supervisor and each of its subagents are separate files — each becomes its own graph.
   Subagents can't have subagents (graphs stay one level deep) and must belong to a supervisor.
-- `audience: shop` supervisors are **sellable**: the platform admin assigns them to a shop
-  (`shop_agents`), and they then appear in that shop owner's menu with Run log, Workflow and Data.
+- `audience: organization` supervisors are **sellable**: the platform admin assigns them to an organization
+  (`organization_agents`), and they then appear in that organization owner's menu with Run log, Workflow and Data.
 - Agents set `menu: business`; their pages hang off the Business menu.
-- `shop_config` lists the settings a shop owner may override for their own copy.
-- `max_amount` guardrails are in the shop's minor currency units (paise/cents).
+- `organization_config` lists the settings an organization owner may override for their own copy.
+- `max_amount` guardrails are in the organization's minor currency units (paise/cents).
 - Files starting with `_` and `*.example` files are templates and are never loaded:
   see `_template.yml.example` for the original draft of every field.
 

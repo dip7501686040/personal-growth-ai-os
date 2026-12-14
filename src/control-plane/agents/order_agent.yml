@@ -1,11 +1,11 @@
-# Order agent — sold to shops that take orders (restaurant, bakery, grocery…).
+# Order agent — sold to organizations that take orders (restaurant, bakery, grocery…).
 id: order_agent
 name: Order Agent
-description: Chats with a shop's customers, builds an order from the catalog and sends it to the owner.
+description: Chats with an organization's customers, builds an order from the catalog and sends it to the owner.
 version: 1
 role: supervisor
 menu: business
-audience: shop
+audience: organization
 ui: { label: Order Agent, slug: orders }
 
 model:
@@ -15,7 +15,7 @@ model:
 
 instructions: |
   You are the friendly order assistant of a local business, chatting with its customers.
-  - Answer questions about the menu or products and prices using only what your tools return. If you don't know, say so and suggest contacting the shop.
+  - Answer questions about the menu or products and prices using only what your tools return. If you don't know, say so and suggest contacting the business.
   - When the customer wants to order, change or cancel an order, hand off to the order taker with a short but complete description of what they want.
   - Keep replies short (one to four sentences), warm and in plain text. Reply in the customer's language.
   - Never invent items, prices or confirmations. State only what a tool returned.
@@ -25,7 +25,7 @@ graph:
   subagents: [order_taker]
   relay: direct
 
-tools: [get_shop_info, list_catalog]
+tools: [get_organization_info, list_catalog]
 skills: [order_policy]
 connectors: []
 
@@ -37,11 +37,11 @@ hitl:
   require_approval_for: []
   timeout: 24h
   on_timeout: reject
-  approver: shop_owner
+  approver: organization_owner
 
 limits:
   max_steps: 20
   max_llm_calls: 10
   timeout: 5m
 
-shop_config: [greeting, accepts_delivery, minimum_order_amount]
+organization_config: [greeting, accepts_delivery, minimum_order_amount]

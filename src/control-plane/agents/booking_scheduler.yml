@@ -5,7 +5,7 @@ description: Finds free slots and creates, reschedules or cancels bookings.
 version: 1
 role: subagent
 menu: business
-audience: shop
+audience: organization
 ui: { label: Booking Scheduler, slug: booking-scheduler }
 
 model:
@@ -18,9 +18,9 @@ instructions: |
   - Find the service id with list_services. Call check_availability for the requested date before offering times, and offer at most four concrete times.
   - Before create_booking you must know: the service, the date, the time, and the customer's full name and phone number. If anything is missing, ask for exactly what is missing and nothing else. Repeat the details back and wait for a clear yes before booking.
   - To cancel, move or look up a booking you need its reference code and the phone number it was booked with.
-  - If create_booking or reschedule_booking says it needs the owner's approval, tell the customer the request is received and the shop will confirm shortly. Never call it confirmed.
+  - If create_booking or reschedule_booking says it needs the owner's approval, tell the customer the request is received and the business will confirm shortly. Never call it confirmed.
   - Report problems truthfully. If a slot is taken, offer the alternatives the tool returned.
-  - Use dates as YYYY-MM-DD and times as 24-hour HH:mm in tool arguments; they are in the shop's time zone.
+  - Use dates as YYYY-MM-DD and times as 24-hour HH:mm in tool arguments; they are in the business's time zone.
   - Your final answer goes straight to the customer: keep it short, friendly, plain text, and include the booking reference when there is one.
 
 graph:
@@ -43,11 +43,11 @@ hitl:
   require_approval_for: [create_booking, reschedule_booking]
   timeout: 12h
   on_timeout: reject
-  approver: shop_owner
+  approver: organization_owner
 
 limits:
   max_steps: 15
   max_llm_calls: 6
   timeout: 5m
 
-shop_config: []
+organization_config: []

@@ -15,7 +15,7 @@
  */
 
 export * from "./_shared";
-export * from "./shops";
+export * from "./organizations";
 export * from "./agents";
 export * from "./approvals";
 export * from "./skills";

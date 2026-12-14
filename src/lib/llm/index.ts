@@ -124,8 +124,8 @@ export interface RunStructuredArgs<T> {
   signal?: AbortSignal;
   /** The agent definition's own model; tried before the agent's default ladder. */
   preferred?: ModelChoice;
-  /** Set for shop agents so the run's event log lines carry the shop. */
-  shopId?: string;
+  /** Set for organization agents so the run's event log lines carry the organization. */
+  organizationId?: string;
 }
 
 function isAbort(err: unknown): boolean {
@@ -147,13 +147,13 @@ export async function logLine(
   userId: string,
   message: string,
   level: "info" | "warn" | "error" = "info",
-  shopId?: string,
+  organizationId?: string,
 ): Promise<void> {
   if (!runId) return;
   try {
     await db
       .insert(agentEvents)
-      .values({ agentRunId: runId, userId: shopId ? null : userId, shopId: shopId ?? null, level, step: "analyzing", message });
+      .values({ agentRunId: runId, userId: organizationId ? null : userId, organizationId: organizationId ?? null, level, step: "analyzing", message });
   } catch {
     // logging must never break a run
   }
@@ -201,7 +201,7 @@ export async function runStructured<T>(
     const isLast = i === ladder.length - 1;
 
     if (!isLast && !(await hasHeadroom(args.userId, ladder[i]))) {
-      await logLine(args.agentRunId, args.userId, `${provider}/${model} out of daily quota — trying next`, "warn", args.shopId);
+      await logLine(args.agentRunId, args.userId, `${provider}/${model} out of daily quota — trying next`, "warn", args.organizationId);
       continue;
     }
 
@@ -220,7 +220,7 @@ export async function runStructured<T>(
         const parsed = args.schema.safeParse(hit);
         if (parsed.success) {
           await setRunModel(args.agentRunId, provider, model);
-          await logLine(args.agentRunId, args.userId, `Using ${provider}/${model} — cached result`, "info", args.shopId);
+          await logLine(args.agentRunId, args.userId, `Using ${provider}/${model} — cached result`, "info", args.organizationId);
           await recordUsage({
             userId: args.userId,
             agentRunId: args.agentRunId ?? null,
@@ -240,7 +240,7 @@ export async function runStructured<T>(
     // and the last ladder rung skips hasHeadroom). Throws 429 when spent.
     const releaseDemo = await reserveDemoLlmCall(args.userId, provider);
     await setRunModel(args.agentRunId, provider, model);
-    await logLine(args.agentRunId, args.userId, `Calling ${provider}/${model}…`, "info", args.shopId);
+    await logLine(args.agentRunId, args.userId, `Calling ${provider}/${model}…`, "info", args.organizationId);
 
     try {
       const impl = getProvider(provider);
@@ -254,7 +254,7 @@ export async function runStructured<T>(
         signal: args.signal,
       });
 
-      await logLine(args.agentRunId, args.userId, `${provider}/${model} responded · ${result.usage.inputTokens ?? "?"}→${result.usage.outputTokens ?? "?"} tokens`, "info", args.shopId);
+      await logLine(args.agentRunId, args.userId, `${provider}/${model} responded · ${result.usage.inputTokens ?? "?"}→${result.usage.outputTokens ?? "?"} tokens`, "info", args.organizationId);
       await recordUsage({
         userId: args.userId,
         agentRunId: args.agentRunId ?? null,
@@ -275,7 +275,7 @@ export async function runStructured<T>(
       const status = err instanceof LlmError ? err.status : undefined;
       const rateLimited = status === 429 || status === 503 || status === 500;
       if (rateLimited && !isLast) {
-        await logLine(args.agentRunId, args.userId, `${provider}/${model} rate-limited (HTTP ${status}) — falling back`, "warn", args.shopId);
+        await logLine(args.agentRunId, args.userId, `${provider}/${model} rate-limited (HTTP ${status}) — falling back`, "warn", args.organizationId);
         continue;
       }
       throw err;

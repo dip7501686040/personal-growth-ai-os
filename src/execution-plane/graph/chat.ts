@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { getAgent } from "@/control-plane/registry";
 import { db } from "@/lib/db";
-import { agentEvents, agentRuns, conversations, messages, shopAgents, shops, type Shop } from "@/lib/db/schema";
-import { getShopModel } from "@/lib/llm/chat-model";
+import { agentEvents, agentRuns, conversations, messages, organizationAgents, organizations, type Organization } from "@/lib/db/schema";
+import { getOrganizationModel } from "@/lib/llm/chat-model";
 import { LlmError } from "@/lib/llm/types";
 import { bump } from "@/domain/usage/meter";
 import { callBudgetExhausted, checkNewTurn } from "@/domain/usage/quota";
@@ -29,20 +29,20 @@ export type ChatResult =
   | { ok: true; reply: string; messageId: string; runId: string; status: "completed" | "waiting_for_approval" | "failed" }
   | { ok: false; code: "empty" | "too_long" | "unavailable" | "rate_limited" | "conversation_full" | "busy"; message: string };
 
-/** One conversation per browser per agent (a shop can run both). The booking key stays as it was. */
+/** One conversation per browser per agent (an organization can run both). The booking key stays as it was. */
 const tokenHash = (token: string, agentId: ChatAgentId = DEFAULT_AGENT) =>
   createHash("sha256").update(agentId === DEFAULT_AGENT ? token : `${token}:${agentId}`).digest("hex");
 
-/** The real model call: a LangChain chat model with the agent's tools bound. The owner account pays, the run is tagged with the shop. */
-export function defaultLlm(shop: Shop, runId: string, userId: () => Promise<string>, agentId: ChatAgentId): LlmCall {
+/** The real model call: a LangChain chat model with the agent's tools bound. The owner account pays, the run is tagged with the organization. */
+export function defaultLlm(organization: Organization, runId: string, userId: () => Promise<string>, agentId: ChatAgentId): LlmCall {
   return async ({ agent, messages, tools }) => {
-    // A runaway turn can't spend past the shop's allowance (it may finish a little over, see CALL_GRACE).
-    if (await callBudgetExhausted(shop.id)) throw new LlmError("This shop's daily AI allowance is used up", "gemini");
-    const model = await getShopModel({
+    // A runaway turn can't spend past the organization's allowance (it may finish a little over, see CALL_GRACE).
+    if (await callBudgetExhausted(organization.id)) throw new LlmError("This business's daily AI allowance is used up", "gemini");
+    const model = await getOrganizationModel({
       userId: await userId(),
       agent: agentId,
       runId,
-      shopId: shop.id,
+      organizationId: organization.id,
       preferred: { provider: agent.model.provider, model: agent.model.model },
       temperature: agent.model.temperature,
       tools,
@@ -52,20 +52,20 @@ export function defaultLlm(shop: Shop, runId: string, userId: () => Promise<stri
 }
 
 export interface ChatDeps {
-  /** Which of the shop's agents the customer is talking to. Defaults to the booking agent. */
+  /** Which of the organization's agents the customer is talking to. Defaults to the booking agent. */
   agentId?: ChatAgentId;
   llm?: LlmCall;
   now?: Date;
   /** Tests turn the anti-flood gap off. */
   minGapMs?: number;
-  /** Hashed address of the caller (see visitorHash); one visitor can start only so many turns a day in a shop. */
+  /** Hashed address of the caller (see visitorHash); one visitor can start only so many turns a day in an organization. */
   visitor?: string;
 }
 
 type Prepared = { ok: true; params: TurnParams } | Extract<ChatResult, { ok: false }>;
 
-/** Validates the message against the shop's limits and records it, plus a `running` run row. */
-export async function prepareTurn(shop: Shop, token: string, rawText: string, deps: ChatDeps = {}): Promise<Prepared> {
+/** Validates the message against the organization's limits and records it, plus a `running` run row. */
+export async function prepareTurn(organization: Organization, token: string, rawText: string, deps: ChatDeps = {}): Promise<Prepared> {
   const now = deps.now ?? new Date();
   const agentId = deps.agentId ?? DEFAULT_AGENT;
   const text = rawText.trim();
@@ -73,25 +73,25 @@ export async function prepareTurn(shop: Shop, token: string, rawText: string, de
   if (text.length > MAX_MESSAGE_CHARS) return { ok: false, code: "too_long", message: `Please keep messages under ${MAX_MESSAGE_CHARS} characters.` };
 
   const def = getAgent(agentId);
-  if (shop.status !== "active" || !def) return { ok: false, code: "unavailable", message: "This shop's assistant isn't available right now." };
+  if (organization.status !== "active" || !def) return { ok: false, code: "unavailable", message: "This business's assistant isn't available right now." };
   const [enabled] = await db
-    .select({ id: shopAgents.id })
-    .from(shopAgents)
-    .where(and(eq(shopAgents.shopId, shop.id), eq(shopAgents.agentId, agentId), eq(shopAgents.enabled, true)))
+    .select({ id: organizationAgents.id })
+    .from(organizationAgents)
+    .where(and(eq(organizationAgents.organizationId, organization.id), eq(organizationAgents.agentId, agentId), eq(organizationAgents.enabled, true)))
     .limit(1);
-  if (!enabled) return { ok: false, code: "unavailable", message: "This shop's assistant isn't available right now." };
+  if (!enabled) return { ok: false, code: "unavailable", message: "This business's assistant isn't available right now." };
 
-  // One visitor can't spend the shop's whole allowance.
-  if (deps.visitor && (await visitorTurnsToday(shop.id, deps.visitor, now)) >= MAX_TURNS_PER_VISITOR_PER_DAY) {
-    await bump(shop.id, { refused: 1 }, now);
-    return { ok: false, code: "rate_limited", message: "You've sent a lot of messages today. Please contact the shop directly." };
+  // One visitor can't spend the organization's whole allowance.
+  if (deps.visitor && (await visitorTurnsToday(organization.id, deps.visitor, now)) >= MAX_TURNS_PER_VISITOR_PER_DAY) {
+    await bump(organization.id, { refused: 1 }, now);
+    return { ok: false, code: "rate_limited", message: "You've sent a lot of messages today. Please contact the business directly." };
   }
 
-  // The shop's daily allowance and the platform's free-tier pool: one customer (or a script) can't burn
+  // The organization's daily allowance and the platform's free-tier pool: one customer (or a script) can't burn
   // everyone's quota. Refusing here, before anything is stored, also keeps a Workflow from starting.
-  const refusal = await checkNewTurn(shop.id, agentId, now);
+  const refusal = await checkNewTurn(organization.id, agentId, now);
   if (refusal) {
-    await bump(shop.id, { refused: 1 }, now);
+    await bump(organization.id, { refused: 1 }, now);
     return { ok: false, code: "busy", message: refusal.message };
   }
 
@@ -99,16 +99,16 @@ export async function prepareTurn(shop: Shop, token: string, rawText: string, de
   const externalId = tokenHash(token, agentId);
   await db
     .insert(conversations)
-    .values({ shopId: shop.id, channel: "web", externalId })
+    .values({ organizationId: organization.id, channel: "web", externalId })
     .onConflictDoNothing();
   const [conv] = await db
     .select()
     .from(conversations)
-    .where(and(eq(conversations.shopId, shop.id), eq(conversations.channel, "web"), eq(conversations.externalId, externalId)))
+    .where(and(eq(conversations.organizationId, organization.id), eq(conversations.channel, "web"), eq(conversations.externalId, externalId)))
     .limit(1);
 
   const [{ n: msgCount }] = await db.select({ n: count() }).from(messages).where(eq(messages.conversationId, conv.id));
-  if (msgCount >= MAX_MESSAGES_PER_CONVERSATION) return { ok: false, code: "conversation_full", message: "This chat is full. Please contact the shop directly." };
+  if (msgCount >= MAX_MESSAGES_PER_CONVERSATION) return { ok: false, code: "conversation_full", message: "This chat is full. Please contact the business directly." };
 
   const [lastCustomer] = await db
     .select({ at: messages.createdAt })
@@ -124,7 +124,7 @@ export async function prepareTurn(shop: Shop, token: string, rawText: string, de
     .from(agentRuns)
     .where(
       and(
-        eq(agentRuns.shopId, shop.id),
+        eq(agentRuns.organizationId, organization.id),
         eq(agentRuns.status, "running"),
         gte(agentRuns.createdAt, new Date(Date.now() - IN_FLIGHT_MS)),
         sql`${agentRuns.inputSummary}->>'conversationId' = ${conv.id}`,
@@ -133,12 +133,12 @@ export async function prepareTurn(shop: Shop, token: string, rawText: string, de
     .limit(1);
   if (inFlight) return { ok: false, code: "rate_limited", message: "I'm still answering your last message — one moment." };
 
-  await db.insert(messages).values({ shopId: shop.id, conversationId: conv.id, role: "customer", content: text });
+  await db.insert(messages).values({ organizationId: organization.id, conversationId: conv.id, role: "customer", content: text });
   const [run] = await db
     .insert(agentRuns)
     .values({
       userId: null,
-      shopId: shop.id,
+      organizationId: organization.id,
       agentName: agentId,
       status: "running",
       triggerSource: "manual",
@@ -146,10 +146,10 @@ export async function prepareTurn(shop: Shop, token: string, rawText: string, de
       startedAt: new Date(),
     })
     .returning({ id: agentRuns.id });
-  await bump(shop.id, { messages: 1, runs: 1 }, now);
-  if (deps.visitor) await bumpVisitor(shop.id, deps.visitor, now);
+  await bump(organization.id, { messages: 1, runs: 1 }, now);
+  if (deps.visitor) await bumpVisitor(organization.id, deps.visitor, now);
 
-  return { ok: true, params: { shopId: shop.id, agentId, conversationId: conv.id, runId: run.id, nowIso: now.toISOString() } };
+  return { ok: true, params: { organizationId: organization.id, agentId, conversationId: conv.id, runId: run.id, nowIso: now.toISOString() } };
 }
 
 export { setTurnDispatcher, getTurnDispatcher, type TurnDispatcher, type TurnParams } from "./dispatch";
@@ -157,7 +157,7 @@ export { setTurnDispatcher, getTurnDispatcher, type TurnDispatcher, type TurnPar
 /** What the customer sees while a tool runs. */
 const STATUS_TEXT: Record<string, string> = {
   handoff: "Looking into that…",
-  get_shop_info: "Checking the shop's details…",
+  get_organization_info: "Checking the business's details…",
   list_services: "Looking at the services…",
   check_availability: "Checking availability…",
   create_booking: "Booking it…",
@@ -166,7 +166,7 @@ const STATUS_TEXT: Record<string, string> = {
   cancel_booking: "Cancelling…",
   list_catalog: "Looking at the menu…",
   price_order: "Pricing your order…",
-  place_order: "Sending your order to the shop…",
+  place_order: "Sending your order to the business…",
   lookup_order: "Looking up your order…",
   cancel_order: "Cancelling your order…",
 };
@@ -188,7 +188,7 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
   const def = getAgent(params.agentId);
 
   const loaded = await step("load", async () => {
-    const [shop] = await db.select().from(shops).where(eq(shops.id, params.shopId)).limit(1);
+    const [organization] = await db.select().from(organizations).where(eq(organizations.id, params.organizationId)).limit(1);
     const rows = await db
       .select({ role: messages.role, content: messages.content })
       .from(messages)
@@ -198,14 +198,14 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
     const history: ChatTurn[] = rows
       .reverse()
       .flatMap((r) => (r.role === "customer" || r.role === "agent" || r.role === "owner" ? [{ role: r.role, content: r.content }] : []));
-    return { shop, history };
+    return { organization, history };
   });
-  // Across a Workflow step boundary dates arrive as ISO strings; nothing the agent reads from the shop is a date.
-  const shop = loaded.shop as Shop | undefined;
+  // Across a Workflow step boundary dates arrive as ISO strings; nothing the agent reads from the organization is a date.
+  const organization = loaded.organization as Organization | undefined;
 
   const emit = async (e: { level: "info" | "warn" | "error"; step: string; message: string; data?: unknown }) => {
     try {
-      await db.insert(agentEvents).values({ agentRunId: params.runId, shopId: params.shopId, level: e.level, step: e.step, message: e.message, data: e.data ?? null });
+      await db.insert(agentEvents).values({ agentRunId: params.runId, organizationId: params.organizationId, level: e.level, step: e.step, message: e.message, data: e.data ?? null });
     } catch {
       /* logging must never break a chat */
     }
@@ -216,15 +216,15 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
   let error: string | null = null;
   let result: unknown = null;
   try {
-    if (!shop || !def) throw new Error("Shop or agent no longer exists");
+    if (!organization || !def) throw new Error("Organization or agent no longer exists");
     const out = await runAgentGraph({
       supervisor: def,
-      shop,
+      organization,
       conversationId: params.conversationId,
       runId: params.runId,
       history: loaded.history,
       now: new Date(params.nowIso),
-      llm: opts.llm ?? defaultLlm(shop, params.runId, getOwnerUserId, params.agentId),
+      llm: opts.llm ?? defaultLlm(organization, params.runId, getOwnerUserId, params.agentId),
       emit,
       step,
       progress: (what) => notifyConversation(params.conversationId, { type: "status", text: STATUS_TEXT[what] ?? "Working on it…" }),
@@ -252,11 +252,11 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
     if (!id) {
       [{ id }] = await db
         .insert(messages)
-        .values({ shopId: params.shopId, conversationId: params.conversationId, role: "agent", content: reply, agentRunId: params.runId })
+        .values({ organizationId: params.organizationId, conversationId: params.conversationId, role: "agent", content: reply, agentRunId: params.runId })
         .returning({ id: messages.id });
     }
     await db.update(agentRuns).set({ status, error, result, finishedAt: new Date() }).where(eq(agentRuns.id, params.runId));
-    if (status === "failed") await bump(params.shopId, { failed_runs: 1 }, new Date(params.nowIso));
+    if (status === "failed") await bump(params.organizationId, { failed_runs: 1 }, new Date(params.nowIso));
     await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, params.conversationId));
     return id;
   });
@@ -270,8 +270,8 @@ export async function executeTurn(params: TurnParams, opts: ExecuteOpts = {}): P
 }
 
 /** Accepts a message and answers it in this request. Used by tests, scripts and Node. */
-export async function handleCustomerMessage(shop: Shop, token: string, rawText: string, deps: ChatDeps = {}): Promise<ChatResult> {
-  const prepared = await prepareTurn(shop, token, rawText, deps);
+export async function handleCustomerMessage(organization: Organization, token: string, rawText: string, deps: ChatDeps = {}): Promise<ChatResult> {
+  const prepared = await prepareTurn(organization, token, rawText, deps);
   if (!prepared.ok) return prepared;
   const out = await executeTurn(prepared.params, { llm: deps.llm });
   return { ok: true, reply: out.reply, messageId: out.messageId, runId: prepared.params.runId, status: out.status };
@@ -282,14 +282,14 @@ export async function handleCustomerMessage(shop: Shop, token: string, rawText: 
  * at once (`processing`); the page polls for the reply. Otherwise it behaves like handleCustomerMessage.
  */
 export async function submitCustomerMessage(
-  shop: Shop,
+  organization: Organization,
   token: string,
   rawText: string,
   deps: ChatDeps = {},
 ): Promise<ChatResult | { ok: true; processing: true; runId: string }> {
   const dispatcher = deps.llm ? undefined : getTurnDispatcher();
-  if (!dispatcher) return handleCustomerMessage(shop, token, rawText, deps);
-  const prepared = await prepareTurn(shop, token, rawText, deps);
+  if (!dispatcher) return handleCustomerMessage(organization, token, rawText, deps);
+  const prepared = await prepareTurn(organization, token, rawText, deps);
   if (!prepared.ok) return prepared;
   try {
     await dispatcher.start(prepared.params);
@@ -297,18 +297,18 @@ export async function submitCustomerMessage(
     // The executor refused (limits, outage): don't leave the customer hanging on a run that never starts.
     const message = e instanceof Error ? e.message : String(e);
     await db.update(agentRuns).set({ status: "failed", error: `Could not start: ${message}`, finishedAt: new Date() }).where(eq(agentRuns.id, prepared.params.runId));
-    await db.insert(messages).values({ shopId: shop.id, conversationId: prepared.params.conversationId, role: "agent", content: FALLBACK_REPLY, agentRunId: prepared.params.runId });
+    await db.insert(messages).values({ organizationId: organization.id, conversationId: prepared.params.conversationId, role: "agent", content: FALLBACK_REPLY, agentRunId: prepared.params.runId });
     return { ok: true, reply: FALLBACK_REPLY, messageId: "", runId: prepared.params.runId, status: "failed" };
   }
   return { ok: true, processing: true, runId: prepared.params.runId };
 }
 
 /** What the chat page shows: the whole conversation, or only what is new since a message. */
-export async function listConversation(shop: Shop, token: string, afterMessageId?: string, agentId: ChatAgentId = DEFAULT_AGENT) {
+export async function listConversation(organization: Organization, token: string, afterMessageId?: string, agentId: ChatAgentId = DEFAULT_AGENT) {
   const [conv] = await db
     .select({ id: conversations.id })
     .from(conversations)
-    .where(and(eq(conversations.shopId, shop.id), eq(conversations.channel, "web"), eq(conversations.externalId, tokenHash(token, agentId))))
+    .where(and(eq(conversations.organizationId, organization.id), eq(conversations.channel, "web"), eq(conversations.externalId, tokenHash(token, agentId))))
     .limit(1);
   if (!conv) return [];
   let since: Date | null = null;
@@ -329,23 +329,23 @@ export async function listConversation(shop: Shop, token: string, afterMessageId
 }
 
 /** The conversation a browser token belongs to for this agent, if it has started one. */
-export async function conversationIdFor(shop: Shop, token: string, agentId: ChatAgentId = DEFAULT_AGENT): Promise<string | null> {
+export async function conversationIdFor(organization: Organization, token: string, agentId: ChatAgentId = DEFAULT_AGENT): Promise<string | null> {
   const [conv] = await db
     .select({ id: conversations.id })
     .from(conversations)
-    .where(and(eq(conversations.shopId, shop.id), eq(conversations.channel, "web"), eq(conversations.externalId, tokenHash(token, agentId))))
+    .where(and(eq(conversations.organizationId, organization.id), eq(conversations.channel, "web"), eq(conversations.externalId, tokenHash(token, agentId))))
     .limit(1);
   return conv?.id ?? null;
 }
 
 /** Is a turn for this conversation running right now? Live streams are only worth opening while one is. */
-export async function turnInFlight(shopId: string, conversationId: string): Promise<boolean> {
+export async function turnInFlight(organizationId: string, conversationId: string): Promise<boolean> {
   const [run] = await db
     .select({ id: agentRuns.id })
     .from(agentRuns)
     .where(
       and(
-        eq(agentRuns.shopId, shopId),
+        eq(agentRuns.organizationId, organizationId),
         eq(agentRuns.status, "running"),
         gte(agentRuns.createdAt, new Date(Date.now() - IN_FLIGHT_MS)),
         sql`${agentRuns.inputSummary}->>'conversationId' = ${conversationId}`,

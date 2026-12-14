@@ -4,7 +4,7 @@ import type { AgentName, LlmProviderName, TokenUsage } from "./types";
 
 export async function recordUsage(input: {
   userId: string;
-  shopId?: string | null;
+  organizationId?: string | null;
   agentRunId: string | null;
   agentName: AgentName | null;
   provider: LlmProviderName;
@@ -15,7 +15,7 @@ export async function recordUsage(input: {
 }): Promise<void> {
   await db.insert(aiUsage).values({
     userId: input.userId,
-    shopId: input.shopId ?? null,
+    organizationId: input.organizationId ?? null,
     agentRunId: input.agentRunId,
     agentName: input.agentName,
     provider: input.provider,

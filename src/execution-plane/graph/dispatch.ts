@@ -9,7 +9,7 @@ export type ChatAgentId = "booking_agent" | "order_agent";
 
 /** Everything a turn needs to run later (and elsewhere): plain JSON, ids only. */
 export type TurnParams = {
-  shopId: string;
+  organizationId: string;
   agentId: ChatAgentId;
   conversationId: string;
   runId: string;

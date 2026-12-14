@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { env, isAllowedEmail } from "@/lib/env";
-import { canSignIn, hasPendingInvite } from "@/lib/shop-invites";
+import { canSignIn, hasPendingInvite } from "@/lib/organization-invites";
 
 const schema = z.object({ email: z.email("Enter a valid email address.") });
 
@@ -39,7 +39,7 @@ export async function requestMagicLink(
     return SENT;
   }
 
-  // A shop owner invited by email has no account yet: create it on their first
+  // An organization owner invited by email has no account yet: create it on their first
   // magic link. Everyone else must already exist.
   const invited = !isAllowedEmail(email) && (await hasPendingInvite(email));
   const supabase = await createSupabaseServerClient();
@@ -115,7 +115,7 @@ export async function signInWithPassword(
   });
   if (error) return BAD_CREDS;
 
-  redirect("/dashboard"); // shop owners are forwarded to their shop by the app layout
+  redirect("/dashboard"); // organization owners are forwarded to their organization by the app layout
 }
 
 /** One-click entry to the read-write demo account — credentials never touch

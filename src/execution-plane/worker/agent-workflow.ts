@@ -34,7 +34,10 @@ export class AgentTurnWorkflow extends WorkflowEntrypoint<Env, TurnParams> {
         (() => inDb(fn)) as () => Promise<never>,
       ) as ReturnType<typeof fn>;
 
-    const params = event.payload;
+    // Instances started before the shop -> organization rename carry `shopId`; accept it for the one release
+    // while they drain (an instance can wait days for the owner's decision).
+    const raw = event.payload as TurnParams & { shopId?: string };
+    const params: TurnParams = raw.organizationId ? raw : { ...raw, organizationId: raw.shopId as string };
     const outcome = await executeTurn(params, { step: run });
     if (outcome.status !== "waiting_for_approval") return outcome.status;
 

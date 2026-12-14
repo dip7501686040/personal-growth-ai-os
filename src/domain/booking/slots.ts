@@ -20,7 +20,7 @@ export type SlotInput = {
   stepMin: number;
   /** The earliest bookable instant (now + minimum notice). */
   earliest: Date;
-  /** First calendar day to consider ("YYYY-MM-DD" in the shop's zone). */
+  /** First calendar day to consider ("YYYY-MM-DD" in the organization's zone). */
   fromDate: string;
   days: number;
 };

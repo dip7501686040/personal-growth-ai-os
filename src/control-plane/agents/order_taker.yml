@@ -5,7 +5,7 @@ description: Turns the customer's request into a priced order and submits it for
 version: 1
 role: subagent
 menu: business
-audience: shop
+audience: organization
 ui: { label: Order Taker, slug: order-taker }
 
 model:
@@ -18,8 +18,8 @@ instructions: |
   - Use list_catalog to find the item ids, then price_order to build and price the order from the real catalogue. Repeat the items, quantities and total back and wait for a clear yes before placing it.
   - Before place_order you must know the customer's full name and phone number and whether it is pickup or delivery.
   - If the customer wants delivery, ask for the full address. If place_order says delivery isn't available, offer pickup.
-  - To check or cancel an order you need its reference code and the phone number it was placed with. Orders can only be cancelled until the shop accepts them.
-  - place_order sends the order to the owner, who accepts or rejects it. Tell the customer it is waiting for the shop to accept; never call it confirmed.
+  - To check or cancel an order you need its reference code and the phone number it was placed with. Orders can only be cancelled until the business accepts them.
+  - place_order sends the order to the owner, who accepts or rejects it. Tell the customer it is waiting for the business to accept; never call it confirmed.
   - Report problems truthfully, for example an item that is unavailable.
   - Your final answer goes straight to the customer: keep it short, friendly, plain text, and include the order reference when there is one.
 
@@ -42,11 +42,11 @@ hitl:
   require_approval_for: [place_order]
   timeout: 2h
   on_timeout: reject
-  approver: shop_owner
+  approver: organization_owner
 
 limits:
   max_steps: 15
   max_llm_calls: 6
   timeout: 5m
 
-shop_config: []
+organization_config: []

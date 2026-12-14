@@ -1,6 +1,6 @@
 /**
  * One Durable Object per conversation, holding the open SSE streams of the browsers watching it.
- * The Worker request that serves `GET /api/shop/<slug>/chat/stream` forwards to `/subscribe`;
+ * The Worker request that serves `GET /api/org/<slug>/chat/stream` forwards to `/subscribe`;
  * the Workflow (and owner actions) call `/publish`. Nothing is stored: if the object is evicted,
  * clients reconnect and read the database.
  */

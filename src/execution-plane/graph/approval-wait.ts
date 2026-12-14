@@ -4,12 +4,12 @@ import { parseDuration, type AgentDefinition } from "@/control-plane/schema";
 import { decideBooking } from "@/domain/booking/manage";
 import { decideOrder } from "@/domain/orders/manage";
 import { db } from "@/lib/db";
-import { agentEvents, agentRuns, approvals, shops } from "@/lib/db/schema";
+import { agentEvents, agentRuns, approvals, organizations } from "@/lib/db/schema";
 import { OWNER_DECISION_EVENT, type TurnParams } from "./dispatch";
 import type { StepFn } from "./runner";
 
 /**
- * Human-in-the-loop for a run that left something waiting on the shop owner (a pending booking or order).
+ * Human-in-the-loop for a run that left something waiting on the organization owner (a pending booking or order).
  * In a Workflow this is `waitForEvent` — the instance sleeps for free until the owner acts or the YAML
  * `hitl.timeout` passes, then applies `hitl.on_timeout`.
  */
@@ -33,24 +33,24 @@ async function pendingFor(params: TurnParams) {
   return db
     .select()
     .from(approvals)
-    .where(and(eq(approvals.shopId, params.shopId), eq(approvals.agentRunId, params.runId), eq(approvals.status, "pending")));
+    .where(and(eq(approvals.organizationId, params.organizationId), eq(approvals.agentRunId, params.runId), eq(approvals.status, "pending")));
 }
 
 async function logRun(params: TurnParams, level: "info" | "warn", message: string) {
-  await db.insert(agentEvents).values({ agentRunId: params.runId, shopId: params.shopId, level, step: "approval", message });
+  await db.insert(agentEvents).values({ agentRunId: params.runId, organizationId: params.organizationId, level, step: "approval", message });
 }
 
-/** Rejects every approval of this run that is still pending, telling the customer the shop didn't answer in time. */
+/** Rejects every approval of this run that is still pending, telling the customer the organization didn't answer in time. */
 export async function expirePending(params: TurnParams): Promise<number> {
-  const [shop] = await db.select().from(shops).where(eq(shops.id, params.shopId)).limit(1);
-  if (!shop) return 0;
+  const [organization] = await db.select().from(organizations).where(eq(organizations.id, params.organizationId)).limit(1);
+  if (!organization) return 0;
   let n = 0;
   for (const a of await pendingFor(params)) {
     const ctx = a.context as { bookingId?: string; orderId?: string };
     const r = ctx.bookingId
-      ? await decideBooking(shop, ctx.bookingId, "reject", { timedOut: true })
+      ? await decideBooking(organization, ctx.bookingId, "reject", { timedOut: true })
       : ctx.orderId
-        ? await decideOrder(shop, ctx.orderId, "reject", { timedOut: true })
+        ? await decideOrder(organization, ctx.orderId, "reject", { timedOut: true })
         : null;
     if (r?.ok) n++;
   }
@@ -62,7 +62,7 @@ async function closeRun(params: TurnParams) {
   await db
     .update(agentRuns)
     .set({ status: "completed", finishedAt: new Date() })
-    .where(and(eq(agentRuns.id, params.runId), eq(agentRuns.shopId, params.shopId), eq(agentRuns.status, "waiting_for_approval")));
+    .where(and(eq(agentRuns.id, params.runId), eq(agentRuns.organizationId, params.organizationId), eq(agentRuns.status, "waiting_for_approval")));
 }
 
 const MAX_WAITS = 6;

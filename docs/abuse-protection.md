@@ -1,6 +1,6 @@
 # Staying inside the free tiers under abuse
 
-Anyone on the internet can open a shop's chat link, so every free-tier limit is something a stranger could try to use up. On the free
+Anyone on the internet can open an organization's chat link, so every free-tier limit is something a stranger could try to use up. On the free
 plans, going over a limit means **things stop working until the limit resets — not a bill**. This page lists each limit, who can reach
 it, and what holds it. (Code: `src/lib/ratelimit`, `src/domain/usage`.)
 
@@ -8,8 +8,8 @@ it, and what holds it. (Code: `src/lib/ratelimit`, `src/domain/usage`.)
 
 | Free-tier limit | How an abuser reaches it | What stops or contains it |
 |---|---|---|
-| Gemini free quota (500 calls/day) | Many chats, or one script | Per-shop daily allowance; per-visitor cap (25 turns/shop/day); platform pool stops new chats at 90%; 600-char messages, 60 per chat, ≤`max_llm_calls` per turn |
-| Workflow instances (100 at once, account-wide) | Many bookings left waiting for the owner | Max 3 waiting requests per chat, 25 per shop; new chats stop at 80 instances in use |
+| Gemini free quota (500 calls/day) | Many chats, or one script | Per-organization daily allowance; per-visitor cap (25 turns/organization/day); platform pool stops new chats at 90%; 600-char messages, 60 per chat, ≤`max_llm_calls` per turn |
+| Workflow instances (100 at once, account-wide) | Many bookings left waiting for the owner | Max 3 waiting requests per chat, 25 per organization; new chats stop at 80 instances in use |
 | Database (500 MB) | Flooding chats, bookings, logs | Allowances cap what can be written per day; nightly `cleanup` job deletes idle chats (30 d), run logs (30 d), old runs (90 d), counters |
 | Durable Object time (13,000 GB-s/day) | Holding live streams open | A stream opens only while a turn is running; ≤3 per chat, 2 min max; chat falls back to polling if the object is out |
 | Worker CPU (10 ms/request) | Huge request bodies | Bodies over 8 KB (chat) / 32 KB (login) are refused before they are read |
@@ -33,7 +33,7 @@ the day's allowance (the site then errors until 00:00 UTC; nothing is billed). W
   day, so seven forgotten tabs could use the whole allowance.
 - **A turn is about 10–15 requests**, so real traffic is far below the cap: the Gemini free quota allows about 80 booking chats a day.
 
-What it can't do: block a flood of requests to the real routes (`/s/<slug>`, `/api/shop/<slug>/chat`). Cloudflare only lets you block
+What it can't do: block a flood of requests to the real routes (`/o/<slug>`, `/api/org/<slug>/chat`). Cloudflare only lets you block
 those before the Worker on a domain in your account (a `*.workers.dev` address has no firewall settings). When you add one, in that zone,
 all free:
 
@@ -48,5 +48,5 @@ Requests stop starting the Worker straight away (the site is off until you enabl
 
 ## What an admin can see
 
-`/business/shops` shows the shared Gemini pool, Workflow instances in use, and the database size against 500 MB. Each shop's page shows
+`/business/organizations` shows the shared Gemini pool, Workflow instances in use, and the database size against 500 MB. Each organization's page shows
 its own usage and the allowance editor.

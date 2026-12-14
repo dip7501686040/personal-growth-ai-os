@@ -39,11 +39,11 @@ export const agentDefinitionSchema = z
     /** Which app menu hosts the agent's run + workflow pages. */
     menu: z.enum(["business"]),
     /**
-     * Who the agent works for. `shop` agents are assigned to shops (table
-     * shop_agents) and shown in that shop owner's menu; only supervisors can
+     * Who the agent works for. `organization` agents are assigned to organizations (table
+     * organization_agents) and shown in that organization owner's menu; only supervisors can
      * be sold.
      */
-    audience: z.enum(["shop", "platform"]),
+    audience: z.enum(["organization", "platform"]),
     /** Labels and URL segment for the agent's pages. */
     ui: z.object({ label: z.string().min(1), slug: z.string().regex(/^[a-z][a-z0-9-]*$/) }),
     model: z.object({
@@ -51,7 +51,7 @@ export const agentDefinitionSchema = z
       model: z.string().min(1),
       temperature: z.number().min(0).max(2).default(0),
     }),
-    /** What the agent is told to do: role, rules, tone. Shop/date context is added at run time. */
+    /** What the agent is told to do: role, rules, tone. Organization/date context is added at run time. */
     instructions: z.string().min(40),
     /**
      * Subagents run as their own graphs, called by this agent through a handoff tool.
@@ -73,7 +73,7 @@ export const agentDefinitionSchema = z
             id,
             z
               .object({
-                /** In the shop's minor currency units (paise/cents). */
+                /** In the organization's minor currency units (paise/cents). */
                 max_amount: z.number().positive().optional(),
                 require_idempotency_key: z.boolean().optional(),
                 max_calls_per_run: z.number().int().positive().optional(),
@@ -90,14 +90,14 @@ export const agentDefinitionSchema = z
         require_approval_for: z.array(id).default([]),
         timeout: duration.default("24h"),
         on_timeout: z.enum(["reject", "escalate"]).default("reject"),
-        /** Who decides: the shop's owner, or the platform admin. */
-        approver: z.enum(["shop_owner", "platform_admin"]).default("shop_owner"),
+        /** Who decides: the organization's owner, or the platform admin. */
+        approver: z.enum(["organization_owner", "platform_admin"]).default("organization_owner"),
       })
       .default({
         require_approval_for: [],
         timeout: "24h",
         on_timeout: "reject",
-        approver: "shop_owner",
+        approver: "organization_owner",
       }),
     limits: z.object({
       /** Keep well under the 1,024 steps Workflows allows per instance. */
@@ -105,8 +105,8 @@ export const agentDefinitionSchema = z
       max_llm_calls: z.number().int().min(1),
       timeout: duration,
     }),
-    /** Settings a shop owner may override for their own copy of the agent. */
-    shop_config: z.array(id).default([]),
+    /** Settings an organization owner may override for their own copy of the agent. */
+    organization_config: z.array(id).default([]),
   })
   .strict();
 

@@ -19,7 +19,7 @@ import { useActionToast } from "@/components/use-action-toast";
 import {
   createOpportunityAction,
   type ActionState,
-} from "@/app/(app)/business/actions";
+} from "@/app/(app)/business/opportunities/actions";
 
 export function NewOpportunityDialog() {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(

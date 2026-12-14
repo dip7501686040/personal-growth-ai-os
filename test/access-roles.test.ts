@@ -3,16 +3,16 @@ import assert from "node:assert/strict";
 import { resolveRole } from "../src/lib/roles";
 
 test("admin wins over everything", () => {
-  assert.equal(resolveRole({ isAdmin: true, isDemo: false, hasShops: true }), "admin");
-  assert.equal(resolveRole({ isAdmin: true, isDemo: true, hasShops: false }), "admin");
+  assert.equal(resolveRole({ isAdmin: true, isDemo: false, hasOrganizations: true }), "admin");
+  assert.equal(resolveRole({ isAdmin: true, isDemo: true, hasOrganizations: false }), "admin");
 });
 
-test("the demo account is never a shop user and never an admin", () => {
-  assert.equal(resolveRole({ isAdmin: false, isDemo: true, hasShops: false }), "demo");
-  assert.equal(resolveRole({ isAdmin: false, isDemo: true, hasShops: true }), "demo");
+test("the demo account is never an organization user and never an admin", () => {
+  assert.equal(resolveRole({ isAdmin: false, isDemo: true, hasOrganizations: false }), "demo");
+  assert.equal(resolveRole({ isAdmin: false, isDemo: true, hasOrganizations: true }), "demo");
 });
 
-test("a member of a shop is a shop user; anyone else has no access", () => {
-  assert.equal(resolveRole({ isAdmin: false, isDemo: false, hasShops: true }), "shop");
-  assert.equal(resolveRole({ isAdmin: false, isDemo: false, hasShops: false }), "none");
+test("a member of an organization is an organization user; anyone else has no access", () => {
+  assert.equal(resolveRole({ isAdmin: false, isDemo: false, hasOrganizations: true }), "organization");
+  assert.equal(resolveRole({ isAdmin: false, isDemo: false, hasOrganizations: false }), "none");
 });

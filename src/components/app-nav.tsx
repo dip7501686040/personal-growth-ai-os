@@ -3,11 +3,11 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2Icon, MenuIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, Loader2Icon, MenuIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { NAV_ITEMS } from "@/lib/nav";
+import { NAV_ITEMS, visibleNav, type NavItem } from "@/lib/nav";
 import { resetDemoDataAction } from "@/app/(app)/actions";
 
 /** Account email plus Sign out — always visible, no click-to-reveal — and,
@@ -57,6 +57,23 @@ function UserMenu({ email, isDemo }: { email: string; isDemo: boolean }) {
   );
 }
 
+function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate: () => void }) {
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      className={cn(
+        "rounded-md px-3 py-2 text-sm transition-colors",
+        active
+          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+      )}
+    >
+      {item.label}
+    </Link>
+  );
+}
+
 export function AppNav({
   email,
   isDemo = false,
@@ -69,7 +86,13 @@ export function AppNav({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-  const items = NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin);
+  const items = visibleNav(NAV_ITEMS, isAdmin);
+  // Every link on the page, so the most specific match can win (/business/organizations doesn't also light up /business).
+  const links = items.flatMap((i) => (i.children ? i.children : [i]));
+  const matches = (h: string) => pathname === h || pathname.startsWith(`${h}/`);
+  const isActive = (item: NavItem) =>
+    matches(item.href) && !links.some((o) => o.href.length > item.href.length && matches(o.href));
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   // while the drawer is open: lock scroll, close on Escape
   useEffect(() => {
@@ -139,26 +162,35 @@ export function AppNav({
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pb-4">
           {items.map((item) => {
-            // The most specific matching link wins, so /business/shops doesn't also light up /business.
-            const matches = (h: string) => pathname === h || pathname.startsWith(`${h}/`);
-            const active =
-              matches(item.href) &&
-              !items.some((o) => o.href.length > item.href.length && matches(o.href));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={close}
-                className={cn(
-                  "rounded-md px-3 py-2 text-sm transition-colors",
-                  active
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
-                )}
-              >
-                {item.label}
-              </Link>
-            );
+            if (item.children) {
+              // A group is open while the page is inside it, unless the user folded it.
+              const inside = matches(item.href);
+              const expanded = collapsed[item.href] === undefined ? inside : !collapsed[item.href];
+              return (
+                <div key={item.href} className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setCollapsed((c) => ({ ...c, [item.href]: expanded }))}
+                    className={cn(
+                      "flex items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors",
+                      inside ? "font-medium text-sidebar-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+                    )}
+                  >
+                    {item.label}
+                    <ChevronDownIcon className={cn("size-4 transition-transform", !expanded && "-rotate-90")} />
+                  </button>
+                  {expanded && (
+                    <div className="ml-3 flex flex-col gap-1 border-l pl-2">
+                      {item.children.map((child) => (
+                        <NavLink key={child.href} item={child} active={isActive(child)} onNavigate={close} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+            return <NavLink key={item.href} item={item} active={isActive(item)} onNavigate={close} />;
           })}
         </nav>
       </aside>

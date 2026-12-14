@@ -28,12 +28,12 @@ export const listCatalogTool: ToolDef<Record<string, never>> = {
   description: "The items that can be ordered right now, with ids, categories and prices.",
   argsHelp: "{}",
   schema: z.object({}).strict() as z.ZodType<Record<string, never>>,
-  async run({ shop }) {
-    const rows = await listCatalog(shop.id);
+  async run({ organization }) {
+    const rows = await listCatalog(organization.id);
     return {
       ok: true,
       data: {
-        items: rows.slice(0, 80).map((r) => ({ item_id: r.id, name: r.name, category: r.category, description: r.description, price: fmt(r.priceMinor, shop.currency) })),
+        items: rows.slice(0, 80).map((r) => ({ item_id: r.id, name: r.name, category: r.category, description: r.description, price: fmt(r.priceMinor, organization.currency) })),
         ...(rows.length === 0 ? { note: "The catalogue is empty." } : {}),
       },
     };
@@ -46,10 +46,10 @@ export const priceOrderTool: ToolDef<z.infer<typeof priceArgs>> = {
   description: "Prices a list of items from the real catalogue. Use it before asking the customer to confirm.",
   argsHelp: '{"items": [{"item_id": string, "quantity": number}]}',
   schema: priceArgs,
-  async run({ shop }, a) {
-    const r = await priceOrder(shop, a.items.map((i) => ({ itemId: i.item_id, quantity: i.quantity })));
+  async run({ organization }, a) {
+    const r = await priceOrder(organization, a.items.map((i) => ({ itemId: i.item_id, quantity: i.quantity })));
     if (!r.ok) return failure(r);
-    return { ok: true, data: { items: r.lines.map((l) => `${l.quantity} × ${l.name} = ${fmt(l.lineMinor, shop.currency)}`), total: fmt(r.totalMinor, shop.currency) } };
+    return { ok: true, data: { items: r.lines.map((l) => `${l.quantity} × ${l.name} = ${fmt(l.lineMinor, organization.currency)}`), total: fmt(r.totalMinor, organization.currency) } };
   },
 };
 
@@ -65,11 +65,11 @@ const placeArgs = z
   .strict();
 export const placeOrderTool: ToolDef<z.infer<typeof placeArgs>> = {
   name: "place_order",
-  description: "Sends the order to the shop owner. Only call after the customer has confirmed items, total, name, phone and pickup/delivery.",
+  description: "Sends the order to the business owner. Only call after the customer has confirmed items, total, name, phone and pickup/delivery.",
   argsHelp: '{"items": [{"item_id": string, "quantity": number}], "customer_name": string, "customer_phone": string, "fulfillment": "pickup"|"delivery", "address"?: string (delivery only), "notes"?: string}',
   schema: placeArgs,
   async run(ctx, a) {
-    const r = await placeOrder(ctx.shop, {
+    const r = await placeOrder(ctx.organization, {
       lines: a.items.map((i) => ({ itemId: i.item_id, quantity: i.quantity })),
       customerName: a.customer_name,
       customerPhone: a.customer_phone,
@@ -86,7 +86,7 @@ export const placeOrderTool: ToolDef<z.infer<typeof placeArgs>> = {
       ok: true,
       effect: "order_placed",
       needsApproval: true,
-      data: { ...orderData(r.order, ctx.shop.currency), waiting_for: "the shop to accept the order", already_existed: r.duplicate || undefined },
+      data: { ...orderData(r.order, ctx.organization.currency), waiting_for: "the business to accept the order", already_existed: r.duplicate || undefined },
     };
   },
 };
@@ -97,23 +97,23 @@ export const lookupOrderTool: ToolDef<z.infer<typeof refArgs>> = {
   description: "Status of an order. Needs its reference code and the phone number it was placed with.",
   argsHelp: '{"reference": string, "phone": string}',
   schema: refArgs,
-  async run({ shop }, a) {
-    const r = await lookupOwnOrder(shop, a.reference, a.phone);
+  async run({ organization }, a) {
+    const r = await lookupOwnOrder(organization, a.reference, a.phone);
     if (!r.ok) return failure(r);
-    return { ok: true, effect: "order_status", needsApproval: r.order.status === "pending", data: orderData(r.order, shop.currency) };
+    return { ok: true, effect: "order_status", needsApproval: r.order.status === "pending", data: orderData(r.order, organization.currency) };
   },
 };
 
 export const cancelOrderTool: ToolDef<z.infer<typeof refArgs>> = {
   name: "cancel_order",
-  description: "Cancels an order that the shop hasn't accepted yet. Needs its reference code and phone number.",
+  description: "Cancels an order that the business hasn't accepted yet. Needs its reference code and phone number.",
   argsHelp: '{"reference": string, "phone": string}',
   schema: refArgs,
-  async run({ shop }, a) {
-    const r = await cancelOwnOrder(shop, a.reference, a.phone);
+  async run({ organization }, a) {
+    const r = await cancelOwnOrder(organization, a.reference, a.phone);
     if (!r.ok) return failure(r);
     // The run that placed it was waiting on the owner; it no longer needs to.
     await notifyOwnerDecision(r.order.runId);
-    return { ok: true, effect: "order_cancelled", data: orderData(r.order, shop.currency) };
+    return { ok: true, effect: "order_cancelled", data: orderData(r.order, organization.currency) };
   },
 };

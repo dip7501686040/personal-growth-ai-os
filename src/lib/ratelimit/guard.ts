@@ -48,7 +48,7 @@ export function resetMemoryLimiter() {
 export type GuardOptions = {
   /** The Worker's env: bindings are looked up on it as `RL_<RULE>`. */
   env?: Record<string, unknown>;
-  /** Called (not awaited) for a blocked request that belongs to a shop, so its Usage page can show it. */
+  /** Called (not awaited) for a blocked request that belongs to an organization, so its Usage page can show it. */
   onBlocked?: (slug: string) => void;
   now?: number;
 };

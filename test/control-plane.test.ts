@@ -23,7 +23,7 @@ test("registry.generated.ts is in sync with the YAML (run `pnpm agents:build`)",
   assert.deepEqual(JSON.parse(JSON.stringify(AGENT_DEFINITIONS)), JSON.parse(renderRegistry(onDisk).split("= ")[1].replace(/;\s*$/, "")));
 });
 
-test("only shop supervisors are sellable, and they expose their subagents", () => {
+test("only organization supervisors are sellable, and they expose their subagents", () => {
   const sellable = listSellableAgents().map((a) => a.id).sort();
   assert.deepEqual(sellable, ["booking_agent", "order_agent"]);
   assert.deepEqual(subagentsOf("booking_agent").map((a) => a.id), ["booking_scheduler"]);
@@ -32,7 +32,7 @@ test("only shop supervisors are sellable, and they expose their subagents", () =
 });
 
 const base: AgentDefinition = agentDefinitionSchema.parse({
-  id: "a", name: "A", description: "d", version: 1, role: "supervisor", menu: "business", audience: "shop",
+  id: "a", name: "A", description: "d", version: 1, role: "supervisor", menu: "business", audience: "organization",
   instructions: "Test agent used only by the registry validation tests.", ui: { label: "A", slug: "a" }, model: { provider: "gemini", model: "m" },
   limits: { max_steps: 5, max_llm_calls: 2, timeout: "1m" },
 });

@@ -30,7 +30,7 @@ const securityHeaders = [
 ];
 
 /**
- * The public shop chat (/s/<shop>) is built to be embedded on a shop's own website through
+ * The public organization chat (/o/<organization>) is built to be embedded on an organization's own website through
  * public/widget.js, so it may be framed by any site. It is a customer chat with no login and no
  * app data, so there is nothing to clickjack; everything else keeps the strict headers above.
  */
@@ -43,11 +43,20 @@ const embeddableHeaders = securityHeaders
   );
 
 const nextConfig: NextConfig = {
+  // Links and embeds that predate the "shop" -> "organization" rename keep working.
+  async redirects() {
+    return [
+      { source: "/s/:path*", destination: "/o/:path*", permanent: true },
+      { source: "/shop/:path*", destination: "/org/:path*", permanent: true },
+      { source: "/shop", destination: "/org", permanent: true },
+      { source: "/api/shop/:path*", destination: "/api/org/:path*", permanent: false },
+    ];
+  },
   async headers() {
     return [
-      // Every path except /s/...
-      { source: "/((?!s/).*)", headers: securityHeaders },
-      { source: "/s/:path*", headers: embeddableHeaders },
+      // Every path except /o/...
+      { source: "/((?!o/).*)", headers: securityHeaders },
+      { source: "/o/:path*", headers: embeddableHeaders },
     ];
   },
 };

@@ -7,17 +7,17 @@ import {
   approvals,
   bookings,
   messages,
-  shopClosures,
-  shopHours,
-  shopServices,
-  shops,
-  type Shop,
+  organizationClosures,
+  organizationHours,
+  organizationServices,
+  organizations,
+  type Organization,
 } from "@/lib/db/schema";
 import { bookingRef } from "./service";
-import { parseShopSettings, shopSettingsSchema } from "./settings";
+import { parseOrganizationSettings, organizationSettingsSchema } from "./settings";
 import { hhmmToMinutes, isValidTimeZone, localDateString, localTimeString } from "./time";
 
-/** Owner-side management of one shop. The caller passes a `shop` it already authorised. */
+/** Owner-side management of one organization. The caller passes a `organization` it already authorised. */
 
 export type OwnerDecision = "approve" | "reject" | "cancel" | "complete" | "no_show";
 
@@ -31,7 +31,7 @@ const TRANSITIONS: Record<OwnerDecision, { from: string[]; to: "confirmed" | "ca
 
 /** Applies the owner's decision, closes the matching approval and tells the customer in their chat. */
 export async function decideBooking(
-  shop: Shop,
+  organization: Organization,
   bookingId: string,
   decision: OwnerDecision,
   opts: { timedOut?: boolean } = {},
@@ -40,19 +40,19 @@ export async function decideBooking(
   const [b] = await db
     .select()
     .from(bookings)
-    .where(and(eq(bookings.shopId, shop.id), eq(bookings.id, bookingId)))
+    .where(and(eq(bookings.organizationId, organization.id), eq(bookings.id, bookingId)))
     .limit(1);
   if (!b) return { ok: false, message: "Booking not found." };
   if (!t.from.includes(b.status)) return { ok: false, message: `A ${b.status.replace("_", " ")} booking can't be ${decision === "approve" ? "approved" : decision + "led"}.` };
 
-  await db.update(bookings).set({ status: t.to, updatedAt: new Date() }).where(and(eq(bookings.id, b.id), eq(bookings.shopId, shop.id)));
+  await db.update(bookings).set({ status: t.to, updatedAt: new Date() }).where(and(eq(bookings.id, b.id), eq(bookings.organizationId, organization.id)));
   if (b.status === "pending") {
     await db
       .update(approvals)
       .set({ status: decision === "approve" ? "approved" : "rejected", decidedAt: new Date(), feedback: `Owner: ${decision}` })
       .where(
         and(
-          eq(approvals.shopId, shop.id),
+          eq(approvals.organizationId, organization.id),
           eq(approvals.actionType, "confirm_booking"),
           eq(approvals.status, "pending"),
           sql`${approvals.context}->>'bookingId' = ${b.id}`,
@@ -63,18 +63,18 @@ export async function decideBooking(
       await db
         .update(agentRuns)
         .set({ status: "completed", finishedAt: new Date() })
-        .where(and(eq(agentRuns.id, b.agentRunId), eq(agentRuns.shopId, shop.id), eq(agentRuns.status, "waiting_for_approval")));
+        .where(and(eq(agentRuns.id, b.agentRunId), eq(agentRuns.organizationId, organization.id), eq(agentRuns.status, "waiting_for_approval")));
   }
 
   if (b.conversationId && (decision === "approve" || decision === "reject" || decision === "cancel")) {
-    const when = `${localDateString(b.startsAt, shop.timezone)} at ${localTimeString(b.startsAt, shop.timezone)}`;
+    const when = `${localDateString(b.startsAt, organization.timezone)} at ${localTimeString(b.startsAt, organization.timezone)}`;
     const text =
       decision === "approve"
-        ? `Good news — ${shop.name} confirmed your booking on ${when}. Reference ${bookingRef(b.id)}.`
+        ? `Good news — ${organization.name} confirmed your booking on ${when}. Reference ${bookingRef(b.id)}.`
         : opts.timedOut
-          ? `Sorry — ${shop.name} didn't get back to you about your booking on ${when} (reference ${bookingRef(b.id)}), so it hasn't been confirmed. Please message us to find another time.`
-          : `Sorry — ${shop.name} couldn't accept your booking on ${when} (reference ${bookingRef(b.id)}). Please message us to find another time.`;
-    await db.insert(messages).values({ shopId: shop.id, conversationId: b.conversationId, role: "owner", content: text });
+          ? `Sorry — ${organization.name} didn't get back to you about your booking on ${when} (reference ${bookingRef(b.id)}), so it hasn't been confirmed. Please message us to find another time.`
+          : `Sorry — ${organization.name} couldn't accept your booking on ${when} (reference ${bookingRef(b.id)}). Please message us to find another time.`;
+    await db.insert(messages).values({ organizationId: organization.id, conversationId: b.conversationId, role: "owner", content: text });
     await notifyConversation(b.conversationId);
   }
   return { ok: true, runId: b.agentRunId ?? null };
@@ -90,7 +90,7 @@ export const serviceInputSchema = z.object({
   price: z.number().min(0).max(1_000_000).optional(),
 });
 
-export async function saveService(shop: Shop, input: z.infer<typeof serviceInputSchema>, serviceId?: string) {
+export async function saveService(organization: Organization, input: z.infer<typeof serviceInputSchema>, serviceId?: string) {
   const values = {
     name: input.name,
     description: input.description || null,
@@ -98,19 +98,19 @@ export async function saveService(shop: Shop, input: z.infer<typeof serviceInput
     priceMinor: input.price == null ? null : Math.round(input.price * 100),
   };
   if (serviceId) {
-    await db.update(shopServices).set(values).where(and(eq(shopServices.id, serviceId), eq(shopServices.shopId, shop.id)));
+    await db.update(organizationServices).set(values).where(and(eq(organizationServices.id, serviceId), eq(organizationServices.organizationId, organization.id)));
     return serviceId;
   }
-  const [row] = await db.insert(shopServices).values({ shopId: shop.id, ...values }).returning({ id: shopServices.id });
+  const [row] = await db.insert(organizationServices).values({ organizationId: organization.id, ...values }).returning({ id: organizationServices.id });
   return row.id;
 }
 
-export async function setServiceActive(shop: Shop, serviceId: string, active: boolean) {
-  await db.update(shopServices).set({ active }).where(and(eq(shopServices.id, serviceId), eq(shopServices.shopId, shop.id)));
+export async function setServiceActive(organization: Organization, serviceId: string, active: boolean) {
+  await db.update(organizationServices).set({ active }).where(and(eq(organizationServices.id, serviceId), eq(organizationServices.organizationId, organization.id)));
 }
 
-export async function listAllServices(shopId: string) {
-  return db.select().from(shopServices).where(eq(shopServices.shopId, shopId)).orderBy(desc(shopServices.active), shopServices.name);
+export async function listAllServices(organizationId: string) {
+  return db.select().from(organizationServices).where(eq(organizationServices.organizationId, organizationId)).orderBy(desc(organizationServices.active), organizationServices.name);
 }
 
 /* ───────────────────────── hours + closures ───────────────────────── */
@@ -129,47 +129,47 @@ export const hoursSchema = z
   });
 
 /** Replaces the whole weekly schedule. */
-export async function setWeeklyHours(shop: Shop, rows: z.infer<typeof hoursSchema>) {
+export async function setWeeklyHours(organization: Organization, rows: z.infer<typeof hoursSchema>) {
   const valid = hoursSchema.parse(rows);
   await db.transaction(async (tx) => {
-    await tx.delete(shopHours).where(eq(shopHours.shopId, shop.id));
-    if (valid.length) await tx.insert(shopHours).values(valid.map((r) => ({ shopId: shop.id, ...r })));
+    await tx.delete(organizationHours).where(eq(organizationHours.organizationId, organization.id));
+    if (valid.length) await tx.insert(organizationHours).values(valid.map((r) => ({ organizationId: organization.id, ...r })));
   });
 }
 
-export async function getWeeklyHours(shopId: string) {
-  return db.select().from(shopHours).where(eq(shopHours.shopId, shopId)).orderBy(shopHours.weekday, shopHours.opensAt);
+export async function getWeeklyHours(organizationId: string) {
+  return db.select().from(organizationHours).where(eq(organizationHours.organizationId, organizationId)).orderBy(organizationHours.weekday, organizationHours.opensAt);
 }
 
-export async function addClosure(shop: Shop, startsOn: string, endsOn: string, reason?: string) {
+export async function addClosure(organization: Organization, startsOn: string, endsOn: string, reason?: string) {
   z.object({ a: z.iso.date(), b: z.iso.date() }).parse({ a: startsOn, b: endsOn });
   if (endsOn < startsOn) throw new Error("The end date is before the start date.");
-  await db.insert(shopClosures).values({ shopId: shop.id, startsOn, endsOn, reason: reason?.slice(0, 120) || null });
+  await db.insert(organizationClosures).values({ organizationId: organization.id, startsOn, endsOn, reason: reason?.slice(0, 120) || null });
 }
 
-export async function removeClosure(shop: Shop, closureId: string) {
-  await db.delete(shopClosures).where(and(eq(shopClosures.id, closureId), eq(shopClosures.shopId, shop.id)));
+export async function removeClosure(organization: Organization, closureId: string) {
+  await db.delete(organizationClosures).where(and(eq(organizationClosures.id, closureId), eq(organizationClosures.organizationId, organization.id)));
 }
 
-export async function listClosures(shopId: string) {
-  return db.select().from(shopClosures).where(eq(shopClosures.shopId, shopId)).orderBy(shopClosures.startsOn);
+export async function listClosures(organizationId: string) {
+  return db.select().from(organizationClosures).where(eq(organizationClosures.organizationId, organizationId)).orderBy(organizationClosures.startsOn);
 }
 
-/* ───────────────────────── shop settings ───────────────────────── */
+/* ───────────────────────── organization settings ───────────────────────── */
 
-export async function updateShopSettings(
-  shop: Shop,
-  patch: { name?: string; timezone?: string; settings?: Partial<z.infer<typeof shopSettingsSchema>> },
+export async function updateOrganizationSettings(
+  organization: Organization,
+  patch: { name?: string; timezone?: string; settings?: Partial<z.infer<typeof organizationSettingsSchema>> },
 ) {
-  const next = patch.settings ? shopSettingsSchema.parse({ ...parseShopSettings(shop.settings), ...patch.settings }) : undefined;
+  const next = patch.settings ? organizationSettingsSchema.parse({ ...parseOrganizationSettings(organization.settings), ...patch.settings }) : undefined;
   if (patch.timezone && !isValidTimeZone(patch.timezone)) throw new Error("Unknown time zone.");
   await db
-    .update(shops)
+    .update(organizations)
     .set({
       ...(patch.name ? { name: patch.name.trim().slice(0, 80) } : {}),
       ...(patch.timezone ? { timezone: patch.timezone } : {}),
       ...(next ? { settings: next } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(shops.id, shop.id));
+    .where(eq(organizations.id, organization.id));
 }

@@ -4,9 +4,9 @@ import path from "node:path";
 /**
  * In-memory Postgres (PGlite) with every migration applied, wired in as the app's
  * database so the real service code runs against a real engine — including the
- * double-booking exclusion constraint and shop isolation. Statements that need
+ * double-booking exclusion constraint and organization isolation. Statements that need
  * extensions PGlite lacks (pgvector, pg_trgm — the knowledge-search tables) are
- * skipped; none of them touch the shop tables.
+ * skipped; none of them touch the organization tables.
  *
  * Call `await setupTestDb()` before dynamically importing anything from src/.
  */

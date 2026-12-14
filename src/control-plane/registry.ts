@@ -11,9 +11,9 @@ export function getAgent(id: string): AgentDefinition | undefined {
   return AGENT_DEFINITIONS.find((a) => a.id === id);
 }
 
-/** The agents that can be assigned to a shop: shop-audience supervisors. */
+/** The agents that can be assigned to an organization: organization-audience supervisors. */
 export function listSellableAgents(): AgentDefinition[] {
-  return AGENT_DEFINITIONS.filter((a) => a.audience === "shop" && a.role === "supervisor");
+  return AGENT_DEFINITIONS.filter((a) => a.audience === "organization" && a.role === "supervisor");
 }
 
 export function subagentsOf(id: string): AgentDefinition[] {

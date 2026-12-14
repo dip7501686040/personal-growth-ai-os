@@ -3,12 +3,12 @@ import { db } from "@/lib/db";
 import {
   approvals,
   bookings,
-  shopClosures,
-  shopCustomers,
-  shopHours,
-  shopResources,
-  shopServices,
-  type Shop,
+  organizationClosures,
+  organizationCustomers,
+  organizationHours,
+  organizationResources,
+  organizationServices,
+  type Organization,
 } from "@/lib/db/schema";
 import { pendingLimitReached } from "@/domain/usage/guards";
 import { settingsOf } from "./settings";
@@ -16,10 +16,10 @@ import { computeSlots, findSlot, type Slot, type SlotInput } from "./slots";
 import { addDays, localDateString, localTimeString, localToUtc } from "./time";
 
 /**
- * Booking logic for one shop. Every function takes the `shop` the caller
- * already authorised (from the signed-in owner, or from the public /s/<slug>
+ * Booking logic for one organization. Every function takes the `organization` the caller
+ * already authorised (from the signed-in owner, or from the public /o/<slug>
  * URL) and never trusts an id from a model or a request body without checking
- * it belongs to that shop.
+ * it belongs to that organization.
  */
 
 export type Fail = { ok: false; code: FailCode; message: string };
@@ -78,14 +78,14 @@ export type BookingSummary = {
 
 type BookingRow = typeof bookings.$inferSelect;
 
-function summarize(shop: Shop, b: BookingRow, service: string): BookingSummary {
+function summarize(organization: Organization, b: BookingRow, service: string): BookingSummary {
   return {
     id: b.id,
     ref: bookingRef(b.id),
     status: b.status,
     service,
-    date: localDateString(b.startsAt, shop.timezone),
-    time: localTimeString(b.startsAt, shop.timezone),
+    date: localDateString(b.startsAt, organization.timezone),
+    time: localTimeString(b.startsAt, organization.timezone),
     startsAt: b.startsAt,
     endsAt: b.endsAt,
   };
@@ -93,55 +93,55 @@ function summarize(shop: Shop, b: BookingRow, service: string): BookingSummary {
 
 /* ───────────────────────── availability ───────────────────────── */
 
-export async function listActiveServices(shopId: string) {
+export async function listActiveServices(organizationId: string) {
   return db
     .select({
-      id: shopServices.id,
-      name: shopServices.name,
-      description: shopServices.description,
-      durationMin: shopServices.durationMin,
-      priceMinor: shopServices.priceMinor,
+      id: organizationServices.id,
+      name: organizationServices.name,
+      description: organizationServices.description,
+      durationMin: organizationServices.durationMin,
+      priceMinor: organizationServices.priceMinor,
     })
-    .from(shopServices)
-    .where(and(eq(shopServices.shopId, shopId), eq(shopServices.active, true)))
-    .orderBy(shopServices.name);
+    .from(organizationServices)
+    .where(and(eq(organizationServices.organizationId, organizationId), eq(organizationServices.active, true)))
+    .orderBy(organizationServices.name);
 }
 
-async function getService(shopId: string, serviceId: string) {
+async function getService(organizationId: string, serviceId: string) {
   const [s] = await db
     .select()
-    .from(shopServices)
-    .where(and(eq(shopServices.shopId, shopId), eq(shopServices.id, serviceId), eq(shopServices.active, true)))
+    .from(organizationServices)
+    .where(and(eq(organizationServices.organizationId, organizationId), eq(organizationServices.id, serviceId), eq(organizationServices.active, true)))
     .limit(1);
   return s;
 }
 
 /** Loads everything slot computation needs for a window; `ignoreBookingId` frees that booking's own time. */
 async function loadSlotInput(
-  shop: Shop,
+  organization: Organization,
   durationMin: number,
   fromDate: string,
   days: number,
   now: Date,
   ignoreBookingId?: string,
 ): Promise<SlotInput> {
-  const s = settingsOf(shop);
+  const s = settingsOf(organization);
   const lo = new Date(Date.parse(`${addDays(fromDate, -1)}T00:00:00Z`));
   const hi = new Date(Date.parse(`${addDays(fromDate, days + 1)}T00:00:00Z`));
   const [hours, closures, resources, busy] = await Promise.all([
-    db.select().from(shopHours).where(eq(shopHours.shopId, shop.id)),
+    db.select().from(organizationHours).where(eq(organizationHours.organizationId, organization.id)),
     db
       .select()
-      .from(shopClosures)
-      .where(and(eq(shopClosures.shopId, shop.id), sql`${shopClosures.endsOn} >= ${fromDate}`, sql`${shopClosures.startsOn} <= ${addDays(fromDate, days)}`)),
-    db.select().from(shopResources).where(and(eq(shopResources.shopId, shop.id), eq(shopResources.active, true))).orderBy(shopResources.name),
+      .from(organizationClosures)
+      .where(and(eq(organizationClosures.organizationId, organization.id), sql`${organizationClosures.endsOn} >= ${fromDate}`, sql`${organizationClosures.startsOn} <= ${addDays(fromDate, days)}`)),
+    db.select().from(organizationResources).where(and(eq(organizationResources.organizationId, organization.id), eq(organizationResources.active, true))).orderBy(organizationResources.name),
     db
       .select({ id: bookings.id, resourceId: bookings.resourceId, startsAt: bookings.startsAt, endsAt: bookings.endsAt })
       .from(bookings)
-      .where(and(eq(bookings.shopId, shop.id), inArray(bookings.status, [...ACTIVE]), lt(bookings.startsAt, hi), gt(bookings.endsAt, lo))),
+      .where(and(eq(bookings.organizationId, organization.id), inArray(bookings.status, [...ACTIVE]), lt(bookings.startsAt, hi), gt(bookings.endsAt, lo))),
   ]);
   return {
-    timezone: shop.timezone,
+    timezone: organization.timezone,
     hours: hours.map((h) => ({ weekday: h.weekday, opensAt: h.opensAt, closesAt: h.closesAt })),
     closures: closures.map((c) => ({ startsOn: c.startsOn, endsOn: c.endsOn })),
     resourceIds: resources.map((r) => r.id),
@@ -157,7 +157,7 @@ async function loadSlotInput(
 export type SlotView = { date: string; time: string };
 
 export async function getAvailability(
-  shop: Shop,
+  organization: Organization,
   serviceId: string,
   fromDate: string,
   days = 1,
@@ -166,16 +166,16 @@ export async function getAvailability(
   | { ok: true; service: { id: string; name: string; durationMin: number }; slots: SlotView[] }
   | Fail
 > {
-  const service = await getService(shop.id, serviceId);
+  const service = await getService(organization.id, serviceId);
   if (!service) return fail("unknown_service", "That service doesn't exist. Call list_services for the valid ids.");
-  if (localToUtc(fromDate, "00:00", shop.timezone) === null && !/^\d{4}-\d{2}-\d{2}$/.test(fromDate))
+  if (localToUtc(fromDate, "00:00", organization.timezone) === null && !/^\d{4}-\d{2}-\d{2}$/.test(fromDate))
     return fail("invalid_time", "Dates must look like YYYY-MM-DD.");
-  const s = settingsOf(shop);
-  const today = localDateString(now, shop.timezone);
+  const s = settingsOf(organization);
+  const today = localDateString(now, organization.timezone);
   if (fromDate < today) fromDate = today;
   if (fromDate > addDays(today, s.horizon_days)) return fail("too_far", `Bookings open up to ${s.horizon_days} days ahead.`);
   const span = Math.max(1, Math.min(days, 14));
-  const input = await loadSlotInput(shop, service.durationMin, fromDate, span, now);
+  const input = await loadSlotInput(organization, service.durationMin, fromDate, span, now);
   const slots: Slot[] = computeSlots(input);
   return {
     ok: true,
@@ -186,14 +186,14 @@ export async function getAvailability(
 
 /* ───────────────────────── customers ───────────────────────── */
 
-export async function upsertCustomer(shopId: string, name: string, phone: string) {
+export async function upsertCustomer(organizationId: string, name: string, phone: string) {
   const [existing] = await db
     .select()
-    .from(shopCustomers)
-    .where(and(eq(shopCustomers.shopId, shopId), eq(shopCustomers.phone, phone)))
+    .from(organizationCustomers)
+    .where(and(eq(organizationCustomers.organizationId, organizationId), eq(organizationCustomers.phone, phone)))
     .limit(1);
   if (existing) return existing;
-  const [created] = await db.insert(shopCustomers).values({ shopId, name, phone }).returning();
+  const [created] = await db.insert(organizationCustomers).values({ organizationId, name, phone }).returning();
   return created;
 }
 
@@ -220,14 +220,14 @@ export type CreateBookingInput = {
 };
 
 export async function createBooking(
-  shop: Shop,
+  organization: Organization,
   input: CreateBookingInput,
   now = new Date(),
 ): Promise<
   | { ok: true; booking: BookingSummary; duplicate: boolean; needsApproval: boolean }
   | (Fail & { alternatives?: SlotView[] })
 > {
-  const service = await getService(shop.id, input.serviceId);
+  const service = await getService(organization.id, input.serviceId);
   if (!service) return fail("unknown_service", "That service doesn't exist. Call list_services for the valid ids.");
   const customer = validateCustomer(input.customerName, input.customerPhone);
   if ("ok" in customer) return customer;
@@ -236,40 +236,40 @@ export async function createBooking(
     const [dup] = await db
       .select()
       .from(bookings)
-      .where(and(eq(bookings.shopId, shop.id), eq(bookings.idempotencyKey, input.idempotencyKey)))
+      .where(and(eq(bookings.organizationId, organization.id), eq(bookings.idempotencyKey, input.idempotencyKey)))
       .limit(1);
-    if (dup) return { ok: true, booking: summarize(shop, dup, service.name), duplicate: true, needsApproval: dup.status === "pending" };
+    if (dup) return { ok: true, booking: summarize(organization, dup, service.name), duplicate: true, needsApproval: dup.status === "pending" };
   }
 
-  const start = localToUtc(input.date, input.time, shop.timezone);
+  const start = localToUtc(input.date, input.time, organization.timezone);
   if (!start) return fail("invalid_time", "That date or time isn't valid (use YYYY-MM-DD and HH:mm).");
-  const s = settingsOf(shop);
+  const s = settingsOf(organization);
   if (start.getTime() < now.getTime() + s.min_notice_minutes * 60_000)
     return fail("too_soon", `Bookings need at least ${s.min_notice_minutes} minutes' notice.`);
-  if (input.date > addDays(localDateString(now, shop.timezone), s.horizon_days))
+  if (input.date > addDays(localDateString(now, organization.timezone), s.horizon_days))
     return fail("too_far", `Bookings open up to ${s.horizon_days} days ahead.`);
 
-  const slotInput = await loadSlotInput(shop, service.durationMin, input.date, 1, now);
+  const slotInput = await loadSlotInput(organization, service.durationMin, input.date, 1, now);
   const slot = findSlot(slotInput, start);
   if (!slot) {
     const alt = computeSlots({ ...slotInput, days: 3 }).slice(0, 6).map((x) => ({ date: x.date, time: x.time }));
     return { ...fail("slot_unavailable", "That time isn't available."), alternatives: alt };
   }
 
-  // Pending requests each hold a Workflow instance and the owner's attention: cap them per chat and per shop.
+  // Pending requests each hold a Workflow instance and the owner's attention: cap them per chat and per organization.
   if (s.confirmation_mode !== "auto") {
-    const blocked = await pendingLimitReached(shop.id, input.conversationId);
+    const blocked = await pendingLimitReached(organization.id, input.conversationId);
     if (blocked) return fail("too_many_pending", blocked);
   }
 
-  const cust = await upsertCustomer(shop.id, customer.name, customer.phone);
+  const cust = await upsertCustomer(organization.id, customer.name, customer.phone);
   const status = s.confirmation_mode === "auto" ? "confirmed" : "pending";
   let row: BookingRow;
   try {
     [row] = await db
       .insert(bookings)
       .values({
-        shopId: shop.id,
+        organizationId: organization.id,
         serviceId: service.id,
         resourceId: slot.resourceIds[0],
         customerId: cust.id,
@@ -285,7 +285,7 @@ export async function createBooking(
   } catch (err) {
     if (pgCode(err) === "23P01") {
       // Someone booked the same slot between our check and the insert.
-      const alt = computeSlots({ ...(await loadSlotInput(shop, service.durationMin, input.date, 1, now)), days: 3 })
+      const alt = computeSlots({ ...(await loadSlotInput(organization, service.durationMin, input.date, 1, now)), days: 3 })
         .slice(0, 6)
         .map((x) => ({ date: x.date, time: x.time }));
       return { ...fail("slot_unavailable", "That time was just taken."), alternatives: alt };
@@ -295,49 +295,49 @@ export async function createBooking(
 
   if (status === "pending") {
     await db.insert(approvals).values({
-      shopId: shop.id,
+      organizationId: organization.id,
       userId: null,
       agentRunId: input.agentRunId ?? null,
       agentName: "booking_agent",
       actionType: "confirm_booking",
       title: `Confirm booking: ${service.name} for ${customer.name}`,
-      reason: `${localDateString(slot.start, shop.timezone)} ${localTimeString(slot.start, shop.timezone)} · ${customer.phone}`,
+      reason: `${localDateString(slot.start, organization.timezone)} ${localTimeString(slot.start, organization.timezone)} · ${customer.phone}`,
       context: { bookingId: row.id },
     });
   }
-  return { ok: true, booking: summarize(shop, row, service.name), duplicate: false, needsApproval: status === "pending" };
+  return { ok: true, booking: summarize(organization, row, service.name), duplicate: false, needsApproval: status === "pending" };
 }
 
 /* ───────────────────────── find / cancel / reschedule ───────────────────────── */
 
 /** A booking the customer can prove is theirs: its reference code plus the phone it was booked with. */
-async function findOwnBooking(shop: Shop, ref: string, phone: string) {
+async function findOwnBooking(organization: Organization, ref: string, phone: string) {
   const r = ref.trim().toLowerCase().replace(/[^0-9a-f]/g, "");
   const p = normalizePhone(phone);
   if (r.length < 6 || !p) return null;
   const rows = await db
-    .select({ booking: bookings, service: shopServices.name })
+    .select({ booking: bookings, service: organizationServices.name })
     .from(bookings)
-    .innerJoin(shopCustomers, eq(shopCustomers.id, bookings.customerId))
-    .innerJoin(shopServices, eq(shopServices.id, bookings.serviceId))
-    .where(and(eq(bookings.shopId, shop.id), sql`${bookings.id}::text like ${r + "%"}`, eq(shopCustomers.phone, p)))
+    .innerJoin(organizationCustomers, eq(organizationCustomers.id, bookings.customerId))
+    .innerJoin(organizationServices, eq(organizationServices.id, bookings.serviceId))
+    .where(and(eq(bookings.organizationId, organization.id), sql`${bookings.id}::text like ${r + "%"}`, eq(organizationCustomers.phone, p)))
     .limit(2);
   return rows.length === 1 ? rows[0] : null;
 }
 
 const NOT_FOUND = fail("not_found", "I couldn't find a booking with that reference and phone number.");
 
-function withinWindow(shop: Shop, b: BookingRow, now: Date): boolean {
-  return b.startsAt.getTime() - now.getTime() < settingsOf(shop).cancellation_window_hours * 3_600_000;
+function withinWindow(organization: Organization, b: BookingRow, now: Date): boolean {
+  return b.startsAt.getTime() - now.getTime() < settingsOf(organization).cancellation_window_hours * 3_600_000;
 }
 
-async function resolveApprovals(shopId: string, bookingId: string, status: "approved" | "rejected", feedback: string) {
+async function resolveApprovals(organizationId: string, bookingId: string, status: "approved" | "rejected", feedback: string) {
   await db
     .update(approvals)
     .set({ status, feedback, decidedAt: new Date() })
     .where(
       and(
-        eq(approvals.shopId, shopId),
+        eq(approvals.organizationId, organizationId),
         eq(approvals.actionType, "confirm_booking"),
         eq(approvals.status, "pending"),
         sql`${approvals.context}->>'bookingId' = ${bookingId}`,
@@ -345,47 +345,47 @@ async function resolveApprovals(shopId: string, bookingId: string, status: "appr
     );
 }
 
-export async function lookupOwnBooking(shop: Shop, ref: string, phone: string) {
-  const found = await findOwnBooking(shop, ref, phone);
+export async function lookupOwnBooking(organization: Organization, ref: string, phone: string) {
+  const found = await findOwnBooking(organization, ref, phone);
   if (!found) return NOT_FOUND;
-  return { ok: true as const, booking: summarize(shop, found.booking, found.service) };
+  return { ok: true as const, booking: summarize(organization, found.booking, found.service) };
 }
 
-export async function cancelOwnBooking(shop: Shop, ref: string, phone: string, now = new Date()) {
-  const found = await findOwnBooking(shop, ref, phone);
+export async function cancelOwnBooking(organization: Organization, ref: string, phone: string, now = new Date()) {
+  const found = await findOwnBooking(organization, ref, phone);
   if (!found) return NOT_FOUND;
   const b = found.booking;
   if (!(ACTIVE as readonly string[]).includes(b.status)) return fail("not_allowed", `That booking is already ${b.status.replace("_", " ")}.`);
-  if (withinWindow(shop, b, now))
-    return fail("too_late_to_change", `Bookings can't be cancelled within ${settingsOf(shop).cancellation_window_hours} hours of the start. Please contact the shop.`);
-  const [row] = await db.update(bookings).set({ status: "cancelled", updatedAt: now }).where(and(eq(bookings.id, b.id), eq(bookings.shopId, shop.id))).returning();
-  await resolveApprovals(shop.id, b.id, "rejected", "Cancelled by the customer");
-  return { ok: true as const, booking: summarize(shop, row, found.service) };
+  if (withinWindow(organization, b, now))
+    return fail("too_late_to_change", `Bookings can't be cancelled within ${settingsOf(organization).cancellation_window_hours} hours of the start. Please contact the business.`);
+  const [row] = await db.update(bookings).set({ status: "cancelled", updatedAt: now }).where(and(eq(bookings.id, b.id), eq(bookings.organizationId, organization.id))).returning();
+  await resolveApprovals(organization.id, b.id, "rejected", "Cancelled by the customer");
+  return { ok: true as const, booking: summarize(organization, row, found.service) };
 }
 
 export async function rescheduleOwnBooking(
-  shop: Shop,
+  organization: Organization,
   ref: string,
   phone: string,
   date: string,
   time: string,
   now = new Date(),
 ): Promise<{ ok: true; booking: BookingSummary; needsApproval: boolean } | (Fail & { alternatives?: SlotView[] })> {
-  const found = await findOwnBooking(shop, ref, phone);
+  const found = await findOwnBooking(organization, ref, phone);
   if (!found) return NOT_FOUND;
   const b = found.booking;
   if (!(ACTIVE as readonly string[]).includes(b.status)) return fail("not_allowed", `That booking is already ${b.status.replace("_", " ")}.`);
-  if (withinWindow(shop, b, now))
-    return fail("too_late_to_change", `Bookings can't be moved within ${settingsOf(shop).cancellation_window_hours} hours of the start. Please contact the shop.`);
+  if (withinWindow(organization, b, now))
+    return fail("too_late_to_change", `Bookings can't be moved within ${settingsOf(organization).cancellation_window_hours} hours of the start. Please contact the business.`);
 
-  const start = localToUtc(date, time, shop.timezone);
+  const start = localToUtc(date, time, organization.timezone);
   if (!start) return fail("invalid_time", "That date or time isn't valid (use YYYY-MM-DD and HH:mm).");
-  const s = settingsOf(shop);
+  const s = settingsOf(organization);
   if (start.getTime() < now.getTime() + s.min_notice_minutes * 60_000) return fail("too_soon", `Bookings need at least ${s.min_notice_minutes} minutes' notice.`);
-  if (date > addDays(localDateString(now, shop.timezone), s.horizon_days)) return fail("too_far", `Bookings open up to ${s.horizon_days} days ahead.`);
+  if (date > addDays(localDateString(now, organization.timezone), s.horizon_days)) return fail("too_far", `Bookings open up to ${s.horizon_days} days ahead.`);
 
   const durationMin = Math.round((b.endsAt.getTime() - b.startsAt.getTime()) / 60_000);
-  const slotInput = await loadSlotInput(shop, durationMin, date, 1, now, b.id);
+  const slotInput = await loadSlotInput(organization, durationMin, date, 1, now, b.id);
   const slot = findSlot(slotInput, start);
   if (!slot) {
     const alt = computeSlots({ ...slotInput, days: 3 }).slice(0, 6).map((x) => ({ date: x.date, time: x.time }));
@@ -397,30 +397,30 @@ export async function rescheduleOwnBooking(
     [row] = await db
       .update(bookings)
       .set({ startsAt: slot.start, endsAt: slot.end, resourceId: slot.resourceIds.includes(b.resourceId) ? b.resourceId : slot.resourceIds[0], status, updatedAt: now })
-      .where(and(eq(bookings.id, b.id), eq(bookings.shopId, shop.id)))
+      .where(and(eq(bookings.id, b.id), eq(bookings.organizationId, organization.id)))
       .returning();
   } catch (err) {
     if (pgCode(err) === "23P01") return fail("slot_unavailable", "That time was just taken.");
     throw err;
   }
-  await resolveApprovals(shop.id, b.id, "rejected", "Superseded by a reschedule");
+  await resolveApprovals(organization.id, b.id, "rejected", "Superseded by a reschedule");
   if (status === "pending") {
     await db.insert(approvals).values({
-      shopId: shop.id,
+      organizationId: organization.id,
       userId: null,
       agentName: "booking_agent",
       actionType: "confirm_booking",
       title: `Confirm moved booking: ${found.service}`,
-      reason: `${localDateString(slot.start, shop.timezone)} ${localTimeString(slot.start, shop.timezone)}`,
+      reason: `${localDateString(slot.start, organization.timezone)} ${localTimeString(slot.start, organization.timezone)}`,
       context: { bookingId: b.id },
     });
   }
-  return { ok: true, booking: summarize(shop, row, found.service), needsApproval: status === "pending" };
+  return { ok: true, booking: summarize(organization, row, found.service), needsApproval: status === "pending" };
 }
 
 /** Used by tests and the owner screens. */
-export async function getBookingForShop(shopId: string, bookingId: string) {
-  const [row] = await db.select().from(bookings).where(and(eq(bookings.shopId, shopId), eq(bookings.id, bookingId))).limit(1);
+export async function getBookingForOrganization(organizationId: string, bookingId: string) {
+  const [row] = await db.select().from(bookings).where(and(eq(bookings.organizationId, organizationId), eq(bookings.id, bookingId))).limit(1);
   return row ?? null;
 }
 

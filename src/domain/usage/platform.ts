@@ -13,7 +13,7 @@ export type PlatformHealth = {
   db: { bytes: number; limit: number; pct: number };
 };
 
-/** What the admin sees about the shared free tiers (never shown to shop owners). */
+/** What the admin sees about the shared free tiers (never shown to organization owners). */
 export async function platformHealth(agentId = "booking_agent", now: Date = new Date()): Promise<PlatformHealth> {
   const [pool, used, size] = await Promise.all([
     platformPool(agentId, now),

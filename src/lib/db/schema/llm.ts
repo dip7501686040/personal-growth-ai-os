@@ -17,7 +17,7 @@ import {
   userId,
 } from "./_shared";
 import { agentRuns } from "./agents";
-import { shops } from "./shops";
+import { organizations } from "./organizations";
 
 /** Per-call AI usage + cost tracking. */
 export const aiUsage = pgTable(
@@ -28,8 +28,8 @@ export const aiUsage = pgTable(
     agentRunId: uuid("agent_run_id").references(() => agentRuns.id, {
       onDelete: "set null",
     }),
-    /** Set for customer-chat calls, so a shop's usage is one indexed query. */
-    shopId: uuid("shop_id").references(() => shops.id, { onDelete: "set null" }),
+    /** Set for customer-chat calls, so an organization's usage is one indexed query. */
+    organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "set null" }),
     agentName: agentNameEnum("agent_name"),
     provider: llmProviderEnum("provider").notNull(),
     model: text("model").notNull(),
@@ -41,7 +41,7 @@ export const aiUsage = pgTable(
   },
   (t) => [
     index("ai_usage_user_created_idx").on(t.userId, t.createdAt),
-    index("ai_usage_shop_created_idx").on(t.shopId, t.createdAt),
+    index("ai_usage_organization_created_idx").on(t.organizationId, t.createdAt),
   ],
 ).enableRLS();
 

@@ -15,7 +15,7 @@ import {
   createdAt,
 } from "./_shared";
 import { agentRuns } from "./agents";
-import { shops } from "./shops";
+import { organizations } from "./organizations";
 
 /**
  * Human-in-the-loop gate. Agents (and some deterministic flows) create an
@@ -25,9 +25,9 @@ export const approvals = pgTable(
   "approvals",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Null for a shop approval (owner confirms a booking / accepts an order). */
+    /** Null for an organization approval (owner confirms a booking / accepts an order). */
     userId: uuid("user_id"),
-    shopId: uuid("shop_id").references(() => shops.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
     agentRunId: uuid("agent_run_id").references(() => agentRuns.id, {
       onDelete: "set null",
     }),
@@ -47,8 +47,8 @@ export const approvals = pgTable(
   },
   (t) => [
     index("approvals_user_status_idx").on(t.userId, t.status),
-    index("approvals_shop_status_idx").on(t.shopId, t.status),
-    check("approvals_owner_chk", sql`${t.userId} is not null or ${t.shopId} is not null`),
+    index("approvals_organization_status_idx").on(t.organizationId, t.status),
+    check("approvals_owner_chk", sql`${t.userId} is not null or ${t.organizationId} is not null`),
   ],
 ).enableRLS();
 

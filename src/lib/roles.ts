@@ -1,8 +1,8 @@
-export type Role = "admin" | "demo" | "shop" | "none";
+export type Role = "admin" | "demo" | "organization" | "none";
 
-/** Admin wins over demo, which wins over shop membership. Pure, so it's unit-tested. */
-export function resolveRole(flags: { isAdmin: boolean; isDemo: boolean; hasShops: boolean }): Role {
+/** Admin wins over demo, which wins over organization membership. Pure, so it's unit-tested. */
+export function resolveRole(flags: { isAdmin: boolean; isDemo: boolean; hasOrganizations: boolean }): Role {
   if (flags.isAdmin) return "admin";
   if (flags.isDemo) return "demo";
-  return flags.hasShops ? "shop" : "none";
+  return flags.hasOrganizations ? "organization" : "none";
 }

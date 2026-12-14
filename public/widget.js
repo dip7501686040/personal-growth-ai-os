@@ -1,21 +1,21 @@
 /*!
- * Chat widget for a shop's own website. Add one line before </body>:
+ * Chat widget for an organization's own website. Add one line before </body>:
  *
- *   <script src="https://YOUR-APP/widget.js" data-shop="raju-salon" async></script>
+ *   <script src="https://YOUR-APP/widget.js" data-org="raju-salon" async></script>
  *
- * Optional: data-agent="booking" or "orders" (needed only if the shop has both agents),
+ * Optional: data-agent="booking" or "orders" (needed only if the organization has both agents),
  * data-label="Chat with us", data-color="#111827".
  */
 (function () {
   var s = document.currentScript;
   if (!s) return;
-  var shop = s.getAttribute("data-shop");
-  if (!shop || !/^[a-z0-9][a-z0-9-]*$/.test(shop)) return;
+  var organization = s.getAttribute("data-org") || s.getAttribute("data-organization") || s.getAttribute("data-shop"); // data-shop: embeds installed before the rename
+  if (!organization || !/^[a-z0-9][a-z0-9-]*$/.test(organization)) return;
   var agent = s.getAttribute("data-agent");
   var label = s.getAttribute("data-label") || "Chat with us";
   var color = s.getAttribute("data-color") || "#111827";
   var origin = new URL(s.src, location.href).origin;
-  var src = origin + "/s/" + shop + (agent && /^[a-z-]+$/.test(agent) ? "/" + agent : "") + "?embed=1";
+  var src = origin + "/o/" + organization + (agent && /^[a-z-]+$/.test(agent) ? "/" + agent : "") + "?embed=1";
 
   var btn = document.createElement("button");
   btn.type = "button";

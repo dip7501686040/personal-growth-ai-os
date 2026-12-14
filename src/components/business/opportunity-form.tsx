@@ -10,7 +10,7 @@ import { useActionToast } from "@/components/use-action-toast";
 import {
   updateOpportunityAction,
   type ActionState,
-} from "@/app/(app)/business/actions";
+} from "@/app/(app)/business/opportunities/actions";
 
 export function OpportunityForm({
   id,

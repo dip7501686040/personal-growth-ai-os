@@ -48,31 +48,31 @@ Anything the Agent Worker imports must be Workers-compatible.
 - Business agents' run and workflow pages hang off the Business menu (`src/lib/nav.ts`).
 - `src/lib/llm` stays shared for now; it may move into the execution plane.
 
-## Shops, roles and access (booking + order agents)
+## Organizations, roles and access (booking + order agents)
 
-Agents sold to local shops are multi-tenant. Tables: `shops`, `shop_members`, `shop_invites`, `shop_agents`
-and the booking/order data (`shop_services`, `bookings`, `catalog_items`, `orders`, …), all keyed by `shop_id`.
+Agents sold to local organizations are multi-tenant. Tables: `organizations`, `organization_members`, `organization_invites`, `organization_agents`
+and the booking/order data (`organization_services`, `bookings`, `catalog_items`, `orders`, …), all keyed by `organization_id`.
 Migrations `0028` (tables) and `0029` (double-booking exclusion constraint, RLS, realtime).
 
 | Role | Who | Sees |
 |---|---|---|
-| `admin` | email in `ALLOWED_EMAILS` | the whole personal app, **Business · Shops & agents**, and any shop at `/shop/<slug>` |
-| `demo` | `DEMO_EMAIL` | the personal app with sample data. Never shops. |
-| `shop` | row in `shop_members` | only `/shop/<their-slug>/…`: Overview + each agent assigned in `shop_agents`, each with Run log / Workflow / Data |
+| `admin` | email in `ALLOWED_EMAILS` | the whole personal app, **Business · Organizations & agents**, and any organization at `/org/<slug>` |
+| `demo` | `DEMO_EMAIL` | the personal app with sample data. Never organizations. |
+| `organization` | row in `organization_members` | only `/org/<their-slug>/…`: Overview + each agent assigned in `organization_agents`, each with Run log / Workflow / Data |
 | `none` | signed in, nothing else | `/no-access` |
 
 - Roles are resolved in `src/lib/access.ts` (`getAccess`, cached per request).
-- `requireUser()` / `requireUserId()` are **personal-app only**: shop owners are redirected, so the personal app's
-  server actions and API routes can't be driven by a shop owner even if they obtain an action id.
-- Shop pages use `requireShopAccess(slug)` (404 for anyone who isn't the admin or a member). Shop data queries
-  (`src/domain/shops/service.ts`) always take `shopId` from that result, never from a request.
-- Admin actions (`business/shops/actions.ts`) each call `requireAdmin()` themselves.
-- **Inviting an owner**: the admin adds their email (`shop_invites`). The owner requests a magic link on `/login`
-  (an invited email may create its account), and the invite becomes a `shop_members` row on first sign-in. Supabase's
+- `requireUser()` / `requireUserId()` are **personal-app only**: organization owners are redirected, so the personal app's
+  server actions and API routes can't be driven by an organization owner even if they obtain an action id.
+- Organization pages use `requireOrganizationAccess(slug)` (404 for anyone who isn't the admin or a member). Organization data queries
+  (`src/domain/organizations/service.ts`) always take `organizationId` from that result, never from a request.
+- Admin actions (`business/organizations/actions.ts`) each call `requireAdmin()` themselves.
+- **Inviting an owner**: the admin adds their email (`organization_invites`). The owner requests a magic link on `/login`
+  (an invited email may create its account), and the invite becomes a `organization_members` row on first sign-in. Supabase's
   own invite email isn't used — its link carries tokens in the URL fragment, which the server can't read.
-- The agent definitions that can be sold are the `audience: shop` supervisors in `src/control-plane/agents/`.
+- The agent definitions that can be sold are the `audience: organization` supervisors in `src/control-plane/agents/`.
 
-## Shop booking agent (milestone 2)
+## Organization booking agent (milestone 2)
 
 Agent graphs are LangGraph `StateGraph`s (`src/execution-plane/graph/runner.ts`): `decide ⇄ act → policy`, with each subagent a
 separate graph the supervisor hands off to. State is a list of LangChain messages; the model is a LangChain chat model
@@ -81,14 +81,14 @@ separate graph the supervisor hands off to. State is a list of LangChain message
 check, `withFallbacks` to the next rung, and a callback handler that writes every call to `ai_usage` and the run log.
 Replies are stored as LangChain "stored messages" (JSON) in Workflow steps, which keeps Gemini 3 thought signatures intact.
 
-A customer opens `/s/<shop-slug>` and chats. No login: the browser gets a random httpOnly cookie
+A customer opens `/o/<organization-slug>` and chats. No login: the browser gets a random httpOnly cookie
 (`sc_<slug>`), and the hash of it keys one `conversations` row.
 
 ```
-POST /api/shop/<slug>/chat        (Origin must be this app)
+POST /api/org/<slug>/chat        (Origin must be this app)
   → handleCustomerMessage        src/execution-plane/graph/chat.ts
-      limits: 600 chars, 60 messages per chat, 1.5 s gap, shop daily_run_cap, shop active + agent enabled
-      → agent_runs row (shop_id, no user)  + agent_events (masked phone/email)
+      limits: 600 chars, 60 messages per chat, 1.5 s gap, organization daily_run_cap, organization active + agent enabled
+      → agent_runs row (organization_id, no user)  + agent_events (masked phone/email)
       → runAgentGraph              src/execution-plane/graph/runner.ts
           booking_agent (supervisor) ──handoff──▶ booking_scheduler (subagent, relay: direct)
           each step: the model returns tool calls or text; tools run in src/tool-calling/tools
@@ -97,36 +97,36 @@ POST /api/shop/<slug>/chat        (Origin must be this app)
       → agent reply stored; run = completed | waiting_for_approval (pending booking) | failed
 ```
 
-- The shop id, conversation id and idempotency key come from the server, never from model output
-  (tool arguments are `.strict()` zod schemas, so a `shop_id` argument is rejected).
+- The organization id, conversation id and idempotency key come from the server, never from model output
+  (tool arguments are `.strict()` zod schemas, so a `organization_id` argument is rejected).
 - In "owner confirms" mode a booking is `pending` + an `approvals` row; the owner approves on the
   agent's Data tab, which also posts a message into the customer's chat and finishes the run.
-- Owners edit services, hours, days off and settings at `/shop/<slug>/settings` (staff can only act on bookings).
-- Tests script the model (`test/shop-chat.test.ts`) and run the real runner, tools and DB.
+- Owners edit services, hours, days off and settings at `/org/<slug>/settings` (staff can only act on bookings).
+- Tests script the model (`test/organization-chat.test.ts`) and run the real runner, tools and DB.
 
 Known limits: one customer turn costs ~4–5 model calls;
-there is no per-IP rate limit yet (only per chat and per shop); approval is DB state until the
+there is no per-IP rate limit yet (only per chat and per organization); approval is DB state until the
 Workflows milestone replaces it with `waitForEvent`.
 
-## Shop order agent (milestone 3)
+## Organization order agent (milestone 3)
 
 Same runtime as the booking agent (`handleCustomerMessage` with `agentId: "order_agent"`), different tools
 (`src/tool-calling/tools/orders.ts`) and domain (`src/domain/orders/`).
 
-- `order_agent` (supervisor: shop info, catalogue) hands off to `order_taker` (list_catalog, price_order,
+- `order_agent` (supervisor: organization info, catalogue) hands off to `order_taker` (list_catalog, price_order,
   place_order, lookup_order, cancel_order).
 - Prices and totals are always read from `catalog_items` in the database; the model only picks item ids and
-  quantities (1–50, at most 15 lines). Another shop's item id is "unknown". `minimum_order_amount`,
+  quantities (1–50, at most 15 lines). Another organization's item id is "unknown". `minimum_order_amount`,
   `accepts_delivery` and the YAML `max_amount` are enforced in the domain code, not in the prompt.
 - `place_order` creates a `pending` order + an `accept_order` approval (idempotent per conversation+arguments).
   The owner accepts/declines/marks ready/done on the agent's Data tab; each step that matters posts a message
   into the customer's chat, and accepting or declining finishes the waiting run.
-- Customers can cancel only while the order is pending (reference + phone); after acceptance they must contact the shop.
+- Customers can cancel only while the order is pending (reference + phone); after acceptance they must contact the organization.
 - Delivery address is stored in the order's notes (no separate column yet).
-- A shop with both agents shows a chooser at `/s/<slug>`; each agent has its own conversation per browser
-  (`/s/<slug>/booking`, `/s/<slug>/orders`).
+- An organization with both agents shows a chooser at `/o/<slug>`; each agent has its own conversation per browser
+  (`/o/<slug>/booking`, `/o/<slug>/orders`).
 - The policy guardrail also blocks "I've placed your order" without `place_order`, and "confirmed/accepted" before
-  the shop has actually accepted.
+  the organization has actually accepted.
 
 ## Durable turns, approval waits and the embeddable chat (milestone 4)
 
@@ -134,7 +134,7 @@ On Cloudflare each customer message runs as one **Workflow instance** (`AgentTur
 instance id = agent run id). Anywhere else (Node, tests, `next dev`) the same code runs inline in the request.
 
 ```
-POST /api/shop/<slug>/chat → submitCustomerMessage
+POST /api/org/<slug>/chat → submitCustomerMessage
    prepareTurn   limits, customer message saved, agent_runs row (status running)          (request)
    dispatcher.start → Workflow instance                                                    (returns 202 "processing")
         executeTurn   load → [llm-N, tool-N, log-N …] → finalize          every call is a step.do
@@ -142,7 +142,7 @@ POST /api/shop/<slug>/chat → submitCustomerMessage
                              timeout = hitl.timeout of the agent that asks for approval)
               owner acts in the app → decideBooking/decideOrder → notifyOwnerDecision → sendEvent
               timeout → hitl.on_timeout: reject = booking/order rejected, customer told, run closed
-the page then watches GET /api/shop/<slug>/chat/stream (SSE) and reads GET /api/shop/<slug>/chat when a hint arrives;
+the page then watches GET /api/org/<slug>/chat/stream (SSE) and reads GET /api/org/<slug>/chat when a hint arrives;
 without a stream it polls that endpoint every 1.5 s until the agent's reply is the last message
 ```
 
@@ -157,14 +157,14 @@ without a stream it polls that endpoint every 1.5 s until the agent's reply is t
   until the owner acts or `hitl.timeout` (booking 12 h, order 2 h) passes — and 1,024 steps per instance (a turn uses ~10–25).
 - `on_timeout: escalate` only logs for now: there is no channel to escalate to until WhatsApp (M5).
 
-### Embedding on a shop's own site
+### Embedding on an organization's own site
 
 ```html
-<script src="https://YOUR-APP/widget.js" data-shop="raju-salon" async></script>
-<!-- data-agent="booking" | "orders" when the shop has both; data-label, data-color optional -->
+<script src="https://YOUR-APP/widget.js" data-organization="raju-salon" async></script>
+<!-- data-agent="booking" | "orders" when the organization has both; data-label, data-color optional -->
 ```
 
-`public/widget.js` adds a floating button that opens `/s/<slug>` in an iframe. `/s/*` is the only path that may be framed
+`public/widget.js` adds a floating button that opens `/o/<slug>` in an iframe. `/o/*` is the only path that may be framed
 by other sites (`next.config.ts`); everything else keeps `frame-ancestors 'self'`. Third-party cookies are blocked inside an
 iframe on another site, so the widget keeps the chat token in its own localStorage and sends it as `x-chat-token`.
 
@@ -173,7 +173,7 @@ iframe on another site, so the widget keeps the chat token in its own localStora
 A Workflow can't answer the request that started it, so progress reaches the browser through a **Durable Object per
 conversation** (`ChatChannel`, `src/execution-plane/worker/chat-channel.ts`, logic in `src/execution-plane/graph/sse-hub.ts`):
 
-- `GET /api/shop/<slug>/chat/stream` forwards to the conversation's object and returns its `text/event-stream`.
+- `GET /api/org/<slug>/chat/stream` forwards to the conversation's object and returns its `text/event-stream`.
 - The Workflow publishes `status` ("Checking availability…") before each tool, then `sync` + `done` when the reply is stored;
   owner decisions publish `sync` (the owner's message is in the chat).
 - Events are only hints. Message text never travels over the stream; the page reads `GET /chat?after=…` on a hint. So a
@@ -187,24 +187,24 @@ conversation** (`ChatChannel`, `src/execution-plane/worker/chat-channel.ts`, log
 **Two kinds of limit, on purpose.** Rate limits stop bursts and abuse and are approximate; allowances are exact daily budgets kept in the database.
 
 - **Rate limits** (`src/lib/ratelimit`). One table of rules (`rules.ts`) covers every public or open route: chat send/read/stream,
-  the `/s/<slug>` page, `/api/public/*`, `/api/media-files/*`, and sign-in/reset. Each rule is a Cloudflare Workers Rate Limiting binding
+  the `/o/<slug>` page, `/api/public/*`, `/api/media-files/*`, and sign-in/reset. Each rule is a Cloudflare Workers Rate Limiting binding
   (`RL_<RULE>`, declared in `cloudflare.config.ts` from the same table). The Worker entry checks them before any page, database or model
   work and answers `429` with `Retry-After`. Bindings count per Cloudflare location and the period is 10 or 60 s, so they are burst
   control only. Without a binding (local, tests, `CF_RATELIMIT=off`) a per-isolate in-memory counter is used. A limiter that errors lets
-  the request through. Blocked requests for a shop are tallied (max one DB write per shop per 10 s) for its Usage page.
-- **Allowances** (`src/domain/usage`). `shop_usage_daily` counts, per shop and *quota day*, messages, runs, `ai_calls`, tokens, streams,
+  the request through. Blocked requests for an organization are tallied (max one DB write per organization per 10 s) for its Usage page.
+- **Allowances** (`src/domain/usage`). `organization_usage_daily` counts, per organization and *quota day*, messages, runs, `ai_calls`, tokens, streams,
   blocked/refused requests, failed runs and fallback-model calls. The quota day is the America/Los_Angeles day, when Gemini's free tier
-  resets (`src/lib/llm/quota-day.ts`). `shop_limits` holds each shop's allowance (default 100 AI calls and 150 turns a day; the admin edits
-  it on the shop's admin page). `checkNewTurn` runs in `prepareTurn`, before anything is stored or a Workflow starts, and refuses when the
-  shop's allowance is spent or when the platform's pool for the agents' model is 90% used (the last 10% is kept for the cron jobs and the
+  resets (`src/lib/llm/quota-day.ts`). `organization_limits` holds each organization's allowance (default 100 AI calls and 150 turns a day; the admin edits
+  it on the organization's admin page). `checkNewTurn` runs in `prepareTurn`, before anything is stored or a Workflow starts, and refuses when the
+  organization's allowance is spent or when the platform's pool for the agents' model is 90% used (the last 10% is kept for the cron jobs and the
   owner). A turn already running may finish up to 12 calls past the allowance, not further. There is no paid fallback model, so a refusal
-  never costs money; the customer is told to contact the shop.
-- **Ledger.** Every model call goes through `LedgerHandler` (`src/lib/llm/chat-model.ts`), which writes `ai_usage` (now with `shop_id`),
-  the run log and the shop's counters.
-- **Owner view.** `/shop/<slug>/usage`: today's AI calls and messages against the allowance, a 7-day chart, 30-day totals, health counters
+  never costs money; the customer is told to contact the organization.
+- **Ledger.** Every model call goes through `LedgerHandler` (`src/lib/llm/chat-model.ts`), which writes `ai_usage` (now with `organization_id`),
+  the run log and the organization's counters.
+- **Owner view.** `/org/<slug>/usage`: today's AI calls and messages against the allowance, a 7-day chart, 30-day totals, health counters
   and per-agent runs. Owners never see platform-wide numbers, only whether chats are currently closed. The admin sees the shared pool on
-  `/business/shops` and the allowance editor on each shop.
-- **Not metered:** Workflow steps and Durable Object time can't be attributed to a shop from inside the app; the Cloudflare dashboard has
+  `/business/organizations` and the allowance editor on each organization.
+- **Not metered:** Workflow steps and Durable Object time can't be attributed to an organization from inside the app; the Cloudflare dashboard has
   the account totals.
 
 More on what protects each free-tier limit, and the one thing the app cannot protect (the 100,000 Worker requests a day): see

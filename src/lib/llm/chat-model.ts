@@ -15,7 +15,7 @@ import { LlmError, type AgentName, type LlmProviderName } from "./types";
 import { recordUsage } from "./usage";
 
 /**
- * LangChain chat models for the shop agents.
+ * LangChain chat models for the organization agents.
  *
  * What LangChain gives us here: one chat-model interface across providers, native tool calling
  * (`bindTools`), message types, callbacks and `withFallbacks`. What stays ours: *which* models are allowed
@@ -43,7 +43,7 @@ export const defaultChatModelFactory: ChatModelFactory = (choice, { temperature,
   return null;
 };
 
-/** Writes each model call to the usage ledger and the run log (which the shop's Run log tab shows). */
+/** Writes each model call to the usage ledger and the run log (which the organization's Run log tab shows). */
 export class LedgerHandler extends BaseCallbackHandler {
   name = "usage-ledger";
   // Serverless: the call must not return before the ledger row is written.
@@ -54,7 +54,7 @@ export class LedgerHandler extends BaseCallbackHandler {
       userId: string;
       agent: AgentName;
       runId?: string | null;
-      shopId?: string;
+      organizationId?: string;
       provider: LlmProviderName;
       model: string;
       /** True for every rung except the first, so the log can say it is a fallback. */
@@ -67,7 +67,7 @@ export class LedgerHandler extends BaseCallbackHandler {
   async handleChatModelStart() {
     const { ctx } = this;
     await setRunModel(ctx.runId, ctx.provider, ctx.model);
-    await logLine(ctx.runId, ctx.userId, `${ctx.fallback ? "Falling back to " : "Calling "}${ctx.provider}/${ctx.model}…`, "info", ctx.shopId);
+    await logLine(ctx.runId, ctx.userId, `${ctx.fallback ? "Falling back to " : "Calling "}${ctx.provider}/${ctx.model}…`, "info", ctx.organizationId);
   }
 
   async handleLLMEnd(output: LLMResult) {
@@ -75,11 +75,11 @@ export class LedgerHandler extends BaseCallbackHandler {
     const msg = output.generations?.[0]?.[0] as { message?: AIMessage } | undefined;
     const u = msg?.message?.usage_metadata;
     const usage = { inputTokens: u?.input_tokens ?? null, outputTokens: u?.output_tokens ?? null };
-    await logLine(ctx.runId, ctx.userId, `${ctx.provider}/${ctx.model} responded · ${usage.inputTokens ?? "?"}→${usage.outputTokens ?? "?"} tokens`, "info", ctx.shopId);
+    await logLine(ctx.runId, ctx.userId, `${ctx.provider}/${ctx.model} responded · ${usage.inputTokens ?? "?"}→${usage.outputTokens ?? "?"} tokens`, "info", ctx.organizationId);
     try {
       await recordUsage({
         userId: ctx.userId,
-        shopId: ctx.shopId ?? null,
+        organizationId: ctx.organizationId ?? null,
         agentRunId: ctx.runId ?? null,
         agentName: ctx.agent,
         provider: ctx.provider,
@@ -91,9 +91,9 @@ export class LedgerHandler extends BaseCallbackHandler {
     } catch {
       // the ledger must never break a customer's chat
     }
-    // The shop's own counters (what its Usage page and allowance are read from).
-    if (ctx.shopId) {
-      await bump(ctx.shopId, {
+    // The organization's own counters (what its Usage page and allowance are read from).
+    if (ctx.organizationId) {
+      await bump(ctx.organizationId, {
         ai_calls: 1,
         input_tokens: usage.inputTokens ?? 0,
         output_tokens: usage.outputTokens ?? 0,
@@ -105,15 +105,15 @@ export class LedgerHandler extends BaseCallbackHandler {
   async handleLLMError(err: unknown) {
     const { ctx } = this;
     const status = (err as { status?: number })?.status;
-    await logLine(ctx.runId, ctx.userId, `${ctx.provider}/${ctx.model} failed${status ? ` (HTTP ${status})` : ""}: ${err instanceof Error ? err.message.slice(0, 160) : "error"}`, "warn", ctx.shopId);
+    await logLine(ctx.runId, ctx.userId, `${ctx.provider}/${ctx.model} failed${status ? ` (HTTP ${status})` : ""}: ${err instanceof Error ? err.message.slice(0, 160) : "error"}`, "warn", ctx.organizationId);
   }
 }
 
-export interface ShopModelArgs {
+export interface OrganizationModelArgs {
   userId: string;
   agent: AgentName;
   runId?: string | null;
-  shopId?: string;
+  organizationId?: string;
   /** The agent definition's own model (YAML); tried first. */
   preferred?: ModelChoice;
   temperature: number;
@@ -121,7 +121,7 @@ export interface ShopModelArgs {
   factory?: ChatModelFactory;
 }
 
-export type ShopModel = Runnable<BaseMessage[], AIMessage>;
+export type OrganizationModel = Runnable<BaseMessage[], AIMessage>;
 
 /**
  * The model to call for one agent decision: the first allowed rung of the agent's ladder with the tools
@@ -129,7 +129,7 @@ export type ShopModel = Runnable<BaseMessage[], AIMessage>;
  * its provider has an API key and a LangChain integration, and — except for the last rung, which is
  * always tried — its daily free-tier quota isn't spent.
  */
-export async function getShopModel(args: ShopModelArgs): Promise<ShopModel> {
+export async function getOrganizationModel(args: OrganizationModelArgs): Promise<OrganizationModel> {
   const factory = args.factory ?? defaultChatModelFactory;
   const ladder = (await buildLadder(args.userId, args.agent, args.preferred)).filter((c) => hasProviderKey(c.provider));
 
@@ -138,19 +138,19 @@ export async function getShopModel(args: ShopModelArgs): Promise<ShopModel> {
     const c = ladder[i];
     const isLast = i === ladder.length - 1;
     if (!isLast && !(await hasHeadroom(args.userId, c))) {
-      await logLine(args.runId, args.userId, `${c.provider}/${c.model} out of daily quota — trying next`, "warn", args.shopId);
+      await logLine(args.runId, args.userId, `${c.provider}/${c.model} out of daily quota — trying next`, "warn", args.organizationId);
       continue;
     }
     usable.push(c);
   }
 
-  const models: ShopModel[] = [];
+  const models: OrganizationModel[] = [];
   for (const c of usable) {
     const handler = new LedgerHandler({
       userId: args.userId,
       agent: args.agent,
       runId: args.runId,
-      shopId: args.shopId,
+      organizationId: args.organizationId,
       provider: c.provider,
       model: c.model,
       fallback: models.length > 0,
@@ -158,9 +158,9 @@ export async function getShopModel(args: ShopModelArgs): Promise<ShopModel> {
     const chat = factory(c, { temperature: args.temperature, callbacks: [handler] });
     if (!chat) continue;
     if (!chat.bindTools) throw new LlmError(`${c.provider}/${c.model} doesn't support tool calling`, c.provider);
-    models.push(chat.bindTools(args.tools) as unknown as ShopModel);
+    models.push(chat.bindTools(args.tools) as unknown as OrganizationModel);
   }
   if (models.length === 0) throw new LlmError("No AI provider is available for this agent (no API key or LangChain integration)", "gemini");
   const [first, ...rest] = models;
-  return rest.length ? (first.withFallbacks({ fallbacks: rest }) as unknown as ShopModel) : first;
+  return rest.length ? (first.withFallbacks({ fallbacks: rest }) as unknown as OrganizationModel) : first;
 }
