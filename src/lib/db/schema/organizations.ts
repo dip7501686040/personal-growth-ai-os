@@ -31,6 +31,10 @@ import { createdAt, updatedAt } from "./_shared";
 export const organizationRoleEnum = pgEnum("organization_role", ["owner", "staff"]);
 export const organizationStatusEnum = pgEnum("organization_status", ["active", "suspended"]);
 /** draft: only the admin sees it. live: public, chat on. paused: switched off, owner keeps their data. */
+/** draft: planned. setup: being connected. live: running. paused: switched off. */
+export const automationStatusEnum = pgEnum("automation_status", ["draft", "setup", "live", "paused"]);
+/** agent: a WhatsApp number that talks to one of the organization's agents. task: any other automation. */
+export const automationKindEnum = pgEnum("automation_kind", ["agent", "task"]);
 export const websiteStatusEnum = pgEnum("website_status", ["draft", "live", "paused"]);
 export const bookingStatusEnum = pgEnum("booking_status", [
   "pending",
@@ -141,6 +145,34 @@ export const websites = pgTable(
     updatedAt,
   },
   (t) => [unique("websites_organization_agent_uq").on(t.organizationId, t.agentId)],
+).enableRLS();
+
+/**
+ * A WhatsApp automation provided to an organization: either an agent answering on WhatsApp (optionally the
+ * same agent as one of its websites) or another task (reminders, broadcasts…). A registry only for now: it
+ * records what was sold and how far it is; sending real WhatsApp messages is a later milestone.
+ */
+export const automations = pgTable(
+  "automations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: automationKindEnum("kind").notNull().default("agent"),
+    /** For kind = agent: which agent (a YAML id) the automation uses. */
+    agentId: text("agent_id"),
+    /** Optional: the website this automation goes with (e.g. "Book on WhatsApp" next to the booking site). */
+    websiteId: uuid("website_id").references(() => websites.id, { onDelete: "set null" }),
+    /** The WhatsApp number as shown to customers; free text until a number is connected. */
+    phone: text("phone").notNull().default(""),
+    status: automationStatusEnum("status").notNull().default("draft"),
+    description: text("description").notNull().default(""),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [index("automations_organization_idx").on(t.organizationId)],
 ).enableRLS();
 
 /* ─────────────────────────── booking ─────────────────────────── */
@@ -379,6 +411,7 @@ export const orderItems = pgTable(
 
 export type Organization = typeof organizations.$inferSelect;
 export type Website = typeof websites.$inferSelect;
+export type Automation = typeof automations.$inferSelect;
 export type NewOrganization = typeof organizations.$inferInsert;
 export type OrganizationMember = typeof organizationMembers.$inferSelect;
 export type OrganizationInvite = typeof organizationInvites.$inferSelect;

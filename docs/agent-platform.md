@@ -63,6 +63,15 @@ Setup. `draft` is visible only in the admin preview, `live` is public at `/o/<sl
 (`prepareTurn` checks it), `paused` takes both offline. `/o/<slug>/<agent>/chat` (or `?embed=1`) is the chat alone, for the widget.
 Owners see their websites read-only; only the admin customises.
 
+### WhatsApp automations
+
+Business → WhatsApp is a **registry** (`automations`, migration `0034`) of the WhatsApp automations provided to each organization:
+an agent answering on WhatsApp (linked to one of the organization's assigned agents and, optionally, one of its websites) or
+another task. Fields: name, type, agent, website, WhatsApp number, status (planned / being set up / live / paused), notes.
+`live` needs the number (and the agent for the agent type). Owners see their organization's automations read-only on their
+overview; paused ones are hidden from them. **Nothing sends or receives WhatsApp messages yet** (milestone M5: Meta Cloud API,
+webhook, message pricing) — status is the admin's own record, so keep it honest.
+
 | Role | Who | Sees |
 |---|---|---|
 | `admin` | email in `ALLOWED_EMAILS` | the whole personal app, **Business** (Organizations, Websites, Agents, Opportunities), and any organization at `/org/<slug>` |
