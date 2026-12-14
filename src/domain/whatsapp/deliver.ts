@@ -21,7 +21,10 @@ const NONE: DeliverResult = { sent: 0, failed: 0, retryable: 0 };
 export async function deliverPending(conversationId: string, opts: { now?: Date; sender?: WhatsAppSender } = {}): Promise<DeliverResult> {
   const now = opts.now ?? new Date();
   const [conv] = await db.select().from(conversations).where(eq(conversations.id, conversationId)).limit(1);
-  if (!conv || conv.channel !== "whatsapp" || !conv.channelAccount) return NONE;
+  if (!conv || conv.channel !== "whatsapp" || !conv.channelAccount) {
+    console.info("[whatsapp] deliver skipped: not a WhatsApp conversation with a channel account");
+    return NONE;
+  }
   const to = conv.externalId.split(":")[0];
 
   const pending = await db
@@ -30,7 +33,10 @@ export async function deliverPending(conversationId: string, opts: { now?: Date;
     .where(and(eq(messages.conversationId, conv.id), inArray(messages.role, ["agent", "owner"]), isNull(messages.deliveredAt), isNull(messages.deliveryError)))
     .orderBy(asc(messages.createdAt))
     .limit(20);
-  if (pending.length === 0) return NONE;
+  if (pending.length === 0) {
+    console.info("[whatsapp] deliver: nothing pending");
+    return NONE;
+  }
 
   const [lastCustomer] = await db
     .select({ at: messages.createdAt })
@@ -44,6 +50,7 @@ export async function deliverPending(conversationId: string, opts: { now?: Date;
   const result = { sent: 0, failed: 0, retryable: 0 };
   for (const m of pending) {
     if (!inWindow) {
+      console.warn("[whatsapp] deliver: outside the 24-hour reply window");
       await db.update(messages).set({ deliveryError: OUTSIDE_WINDOW }).where(eq(messages.id, m.id));
       result.failed++;
       continue;
@@ -53,9 +60,12 @@ export async function deliverPending(conversationId: string, opts: { now?: Date;
     if (claimed.length === 0) continue;
     const out = await send({ phoneNumberId: conv.channelAccount, to, body: m.content });
     if (out.ok) {
+      console.info("[whatsapp] deliver: sent");
       result.sent++;
       continue;
     }
+    // Meta's error code and text only (no phone numbers or message content), so a refused send is visible in the logs.
+    console.error(`[whatsapp] deliver: Meta refused the send (${out.permanent ? "permanent" : "will retry"}): ${out.error.slice(0, 300)}`);
     if (out.permanent) {
       await db.update(messages).set({ deliveredAt: null, deliveryError: out.error.slice(0, 300) }).where(eq(messages.id, m.id));
       result.failed++;
