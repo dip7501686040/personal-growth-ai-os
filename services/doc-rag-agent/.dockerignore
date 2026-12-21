@@ -1,0 +1,11 @@
+.env
+.venv
+.venv-workers
+**/.venv
+node_modules
+python_modules
+.wrangler
+**/__pycache__
+pylock.toml
+src/cf
+src/main.py

@@ -1,0 +1,17 @@
+{
+  "venvPath": "services/doc-rag-agent",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "include": ["services/doc-rag-agent/src", "services/doc-rag-agent/aws"],
+  "exclude": ["**/.venv", "**/node_modules", "**/python_modules", "**/__pycache__"],
+  "executionEnvironments": [
+    {
+      "root": "services/doc-rag-agent/aws",
+      "extraPaths": [
+        "services/doc-rag-agent/src",
+        "services/doc-rag-agent/aws/.venv/lib/python3.12/site-packages"
+      ]
+    },
+    { "root": "services/doc-rag-agent/src" }
+  ]
+}
