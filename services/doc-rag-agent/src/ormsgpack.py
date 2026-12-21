@@ -1,3 +1,4 @@
+# Cloudflare-only stub. Not copied into the AWS image
 """import-time stub. The real ormsgpack has no pyodide wheel.
 Only lets langgraph's checkponint module import; nothing serializes yet"""
 

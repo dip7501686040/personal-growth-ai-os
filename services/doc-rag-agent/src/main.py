@@ -1,3 +1,4 @@
+# Cloudflare-only stub. Not copied into the AWS image
 from typing import TypedDict
 from fastapi import FastAPI
 from langgraph.graph import START, END, StateGraph
@@ -6,8 +7,8 @@ from langgraph_checkpoint_cloudflare_d1.worker import WorkerCloudflareD1Saver
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from workers import asgi, env
-from json_serde import JsonSerde
-from gemini import ChatGeminiREST
+from cf.json_serde import JsonSerde
+from cf.gemini import ChatGeminiREST
 
 class State(TypedDict):
     q: str

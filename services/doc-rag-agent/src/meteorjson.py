@@ -1,3 +1,4 @@
+# Cloudflare-only stub. Not copied into the AWS image
 """Stub for meteorjson (an orjson-like package with no Pyodide wheel).
 Backed by the standard library."""
 

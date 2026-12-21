@@ -1,3 +1,4 @@
+# Cloudflare-only stub. Not copied into the AWS image
 import json
 from langgraph.types import Interrupt
 

@@ -1,3 +1,4 @@
+# Cloudflare-only stub. Not copied into the AWS image
 import json
 from typing import Any, List, Optional
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
