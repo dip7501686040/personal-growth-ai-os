@@ -40,12 +40,12 @@
     "build:vinext": "vite build",
     "start:vinext": "vite preview",
     "deploy:vinext": "vinext-cloudflare deploy",
-    "wrangler:doc-rag-agent": "pnpm --dir services/doc-rag-agent exec wrangler",
-    "dev:doc-rag-agent": "uv run --directory services/doc-rag-agent pywrangler dev",
-    "deploy:doc-rag-agent": "uv run --directory services/doc-rag-agent pywrangler deploy",
-    "logs:doc-rag-agent": "uv run --directory services/doc-rag-agent pywrangler tail",
-    "sync:doc-rag-agent": "uv sync --directory services/doc-rag-agent",
-    "pywrangler-sync:doc-rag-agent": "uv run --directory services/doc-rag-agent pywrangler sync"
+    "wrangler:doc": "pnpm --dir services/doc-rag-agent exec wrangler",
+    "dev:doc": "uv run --directory services/doc-rag-agent pywrangler dev",
+    "deploy:doc": "uv run --directory services/doc-rag-agent pywrangler deploy",
+    "logs:doc": "uv run --directory services/doc-rag-agent pywrangler tail",
+    "sync:doc": "uv sync --directory services/doc-rag-agent",
+    "pywrangler-sync:doc": "uv run --directory services/doc-rag-agent pywrangler sync"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1128.0",
