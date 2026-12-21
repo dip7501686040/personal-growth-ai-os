@@ -1,0 +1,20 @@
+[project]
+name = "doc-rag-agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168.1",
+    "langgraph>=1.3.5",
+    "langgraph-checkpoint-cloudflare-d1[worker]>=0.1.7",
+]
+
+[dependency-groups]
+dev = ["workers-py", "workers-runtime-sdk"]
+
+[tool.uv]
+override-dependencies = [
+    "ormsgpack; sys_platform == 'never'",
+    "meteorjson; sys_platform == 'never'",
+]

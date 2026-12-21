@@ -1,0 +1,4 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/services/doc-rag-agent/.venv/bin/python",
+  "chat.disableAIFeatures": false
+}
