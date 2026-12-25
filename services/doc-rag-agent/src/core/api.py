@@ -9,6 +9,9 @@ def create_app(get_graph, get_model) -> FastAPI:
     @app.get("/health")
     async def health():
         return {"ok": True}
+    @app.get("/cihealth")
+    async def cihealth():
+        return {"ok": True}
 
     @app.get("/ask")
     async def ask(q: str = "hi", thread: str = "default"):
