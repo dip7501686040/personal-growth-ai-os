@@ -2,7 +2,7 @@
 set -euo pipefail
 
 export AWS_PROFILE=pgai
-cd "$(dirname "$0")/../daily"
+cd "$(dirname "$0")/../db"
 
 # 1. Make sure the SSO login is still valid
 if ! aws sts get-caller-identity >/dev/null 2>&1; then
@@ -13,7 +13,8 @@ fi
 TF_VAR_db_password=$(security find-generic-password -a "$USER" -s pgai-db-password -w)
 export TF_VAR_db_password
 
-# 3. Destroy the daily layer (the database takes a final snapshot first)
+# 3. Destroy the db layer (the database takes a final snapshot first)
+terraform init -input=false
 terraform destroy
 
 # 4. Keep only the newest snapshot, and only once it is available
@@ -42,8 +43,6 @@ else
   echo "No snapshots found."
 fi
 
-# 5. Show anything billable that is still running
+# 5. Show whether any database is still running
 echo "--- Still running ---"
-echo "Databases:      $(aws rds describe-db-instances --query 'DBInstances[].DBInstanceIdentifier' --output text)"
-echo "Load balancers: $(aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName' --output text)"
-echo "Fargate tasks:  $(aws ecs list-tasks --cluster tf-pgai-cluster --query 'length(taskArns)' --output text)"
+echo "Databases: $(aws rds describe-db-instances --query 'DBInstances[].DBInstanceIdentifier' --output text)"

@@ -32,3 +32,7 @@ output "task_definition_arn" {
 output "db_subnet_group_name" {
   value = aws_db_subnet_group.main.name
 }
+
+output "gemini_model" {
+  value = var.gemini_model
+}

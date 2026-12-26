@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: doc-rag-agent
+  labels:
+    app: doc-rag-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: doc-rag-agent
+  template:
+    metadata:
+      labels:
+        app: doc-rag-agent
+    spec:
+      containers:
+        - name: app
+          image: __IMAGE__
+          ports:
+            - containerPort: 8000
+          env:
+            - name: GEMINI_MODEL
+              value: "__GEMINI_MODEL__"
+          envFrom:
+            - secretRef:
+                name: doc-rag-env
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: doc-rag-agent
+spec:
+  type: ClusterIP
+  selector:
+    app: doc-rag-agent
+  ports:
+    - port: 80
+      targetPort: 8000
