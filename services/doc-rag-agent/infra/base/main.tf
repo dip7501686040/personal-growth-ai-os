@@ -56,7 +56,9 @@ resource "aws_subnet" "public" {
   cidr_block        = cidrsubnet(aws_vpc.main.cidr_block, 8, count.index + 1)
 
   tags = {
-    Name = "${local.name}-public-${local.azs[count.index]}"
+    Name                                = "${local.name}-public-${local.azs[count.index]}"
+    "kubernetes.io/role/elb"            = "1"
+    "kubernetes.io/cluster/tf-pgai-eks" = "shared"
   }
 }
 
@@ -68,7 +70,9 @@ resource "aws_subnet" "private" {
   cidr_block        = cidrsubnet(aws_vpc.main.cidr_block, 8, count.index + 11)
 
   tags = {
-    Name = "${local.name}-private-${local.azs[count.index]}"
+    Name                                = "${local.name}-private-${local.azs[count.index]}"
+    "kubernetes.io/role/internal-elb"   = "1"
+    "kubernetes.io/cluster/tf-pgai-eks" = "shared"
   }
 }
 

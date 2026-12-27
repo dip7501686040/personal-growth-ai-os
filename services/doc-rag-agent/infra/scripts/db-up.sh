@@ -2,7 +2,7 @@
 set -euo pipefail
 
 export AWS_PROFILE=pgai
-cd "$(dirname "$0")/../daily"
+cd "$(dirname "$0")/../db"
 
 # 1. Make sure the SSO login is still valid
 if ! aws sts get-caller-identity >/dev/null 2>&1; then
@@ -13,7 +13,7 @@ fi
 TF_VAR_db_password=$(security find-generic-password -a "$USER" -s pgai-db-password -w)
 export TF_VAR_db_password
 
-# 3. Restore from a snapshot if one exists, otherwise create an empty database
+# 3. Restore from the newest snapshot if one exists, otherwise create an empty database
 snapshots=$(aws rds describe-db-snapshots \
   --db-instance-identifier tf-pgai-db \
   --snapshot-type manual \
@@ -27,8 +27,8 @@ else
   echo "No snapshot found: creating an empty database."
 fi
 
-# 4. Bring the daily layer up
+# 4. Bring the db layer up
 terraform init -input=false
 terraform apply
 
-echo "App URL: http://$(terraform output -raw alb_dns_name)"
+echo "DB endpoint: $(terraform output -raw db_endpoint)"
