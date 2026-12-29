@@ -237,3 +237,20 @@ resource "aws_iam_role_policy_attachment" "lbc" {
 output "lbc_role_arn" {
   value = aws_iam_role.lbc.arn
 }
+
+resource "aws_eks_access_entry" "github_eks_deploy" {
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = data.terraform_remote_state.base.outputs.github_eks_deploy_role_arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "github_eks_deploy" {
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = aws_eks_access_entry.github_eks_deploy.principal_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy"
+
+  access_scope {
+    type       = "namespace"
+    namespaces = ["default"]
+  }
+}

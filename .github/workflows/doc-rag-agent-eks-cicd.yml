@@ -1,0 +1,79 @@
+name: doc-rag-agent-eks-cicd
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/doc-rag-agent/src/core/**"
+      - "services/doc-rag-agent/aws/**"
+      - "services/doc-rag-agent/Dockerfile.aws"
+      - ".github/workflows/doc-rag-agent-eks-cicd.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: doc-rag-agent-eks-cicd
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  CLUSTER: tf-pgai-eks
+  ECR_REPO: doc-rag-agent
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.EKS_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and push image to ECR
+        uses: docker/build-push-action@v7
+        with:
+          context: services/doc-rag-agent
+          file: services/doc-rag-agent/Dockerfile.aws
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Is the cluster up?
+        id: cluster
+        run: |
+          if aws eks describe-cluster --name "$CLUSTER" >/dev/null 2>err.txt; then
+            echo "up=true" >> "$GITHUB_OUTPUT"
+          elif grep -q ResourceNotFoundException err.txt; then
+            echo "up=false" >> "$GITHUB_OUTPUT"
+            echo "Cluster is down. Image pushed, deploy skipped."
+          else
+            cat err.txt
+            exit 1
+          fi
+
+      - name: Connect kubectl
+        if: steps.cluster.outputs.up == 'true'
+        run: aws eks update-kubeconfig --name "$CLUSTER"
+
+      - name: Roll out the new image
+        if: steps.cluster.outputs.up == 'true'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ github.sha }}
+        run: |
+          kubectl set image deployment/doc-rag-agent app="$IMAGE"
+          kubectl rollout status deployment/doc-rag-agent --timeout=300s
