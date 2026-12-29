@@ -4,7 +4,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
 def create_app(get_graph, get_model) -> FastAPI:
-    app = FastAPI(title='doc-rag-agent')
+    app = FastAPI(title='content-marketing-agent')
 
     @app.get("/health")
     async def health():

@@ -47,7 +47,7 @@ kubectl --context "$cluster" create secret generic doc-rag-env \
 
 # 6. Image: the newest one in ECR
 repo_url=$(terraform -chdir=../base output -raw ecr_repository_url)
-tag=$(aws ecr describe-images --repository-name doc-rag-agent \
+tag=$(aws ecr describe-images --repository-name content-marketing-agent \
   --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)
 if [ -z "$tag" ] || [ "$tag" = "None" ]; then
   echo "No image in ECR. Push one first." >&2
@@ -59,20 +59,20 @@ echo "Deploying image tag: $tag"
 k8s_dir="$scripts_dir/../../k8s"
 sed -e "s|__IMAGE__|${repo_url}:${tag}|" \
     -e "s|__GEMINI_MODEL__|$(terraform -chdir=../base output -raw gemini_model)|" \
-    "$k8s_dir/doc-rag-agent.yaml" | kubectl --context "$cluster" apply -f -
-kubectl --context "$cluster" rollout status deploy/doc-rag-agent --timeout=300s
+    "$k8s_dir/content-marketing-agent.yaml" | kubectl --context "$cluster" apply -f -
+kubectl --context "$cluster" rollout status deploy/content-marketing-agent --timeout=300s
 
 # 8. Expose it: the controller turns the Ingress into an ALB
 kubectl --context "$cluster" apply -f "$k8s_dir/ingress.yaml"
 alb_host=""
 for _ in $(seq 1 30); do
-  alb_host=$(kubectl --context "$cluster" get ingress doc-rag-agent \
+  alb_host=$(kubectl --context "$cluster" get ingress content-marketing-agent \
     -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
   if [ -n "$alb_host" ]; then break; fi
   sleep 10
 done
 if [ -z "$alb_host" ]; then
-  echo "The ALB did not appear in 5 minutes. Check: kubectl describe ingress doc-rag-agent" >&2
+  echo "The ALB did not appear in 5 minutes. Check: kubectl describe ingress content-marketing-agent" >&2
   exit 1
 fi
 echo "App URL: http://$alb_host  (give the ALB a minute to register targets)"

@@ -1,5 +1,5 @@
 [project]
-name = "doc-rag-agent"
+name = "content-marketing-agent"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"

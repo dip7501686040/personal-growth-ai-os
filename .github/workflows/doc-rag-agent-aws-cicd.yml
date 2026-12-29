@@ -1,13 +1,13 @@
-name: doc-rag-agent-aws-cicd
+name: content-marketing-agent-aws-cicd
 
 on:
   push:
     branches: [main]
     paths:
-      - "services/doc-rag-agent/src/core/**"
-      - "services/doc-rag-agent/aws/**"
-      - "services/doc-rag-agent/Dockerfile.aws"
-      - ".github/workflows/doc-rag-agent-aws-cicd.yml"
+      - "services/content-marketing-agent/src/core/**"
+      - "services/content-marketing-agent/aws/**"
+      - "services/content-marketing-agent/Dockerfile.aws"
+      - ".github/workflows/content-marketing-agent-aws-cicd.yml"
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: doc-rag-agent-aws-cicd
+  group: content-marketing-agent-aws-cicd
   cancel-in-progress: false
 
 env:
@@ -41,8 +41,8 @@ jobs:
       - name: Build and push image
         uses: docker/build-push-action@v7
         with:
-          context: services/doc-rag-agent
-          file: services/doc-rag-agent/Dockerfile.aws
+          context: services/content-marketing-agent
+          file: services/content-marketing-agent/Dockerfile.aws
           platforms: linux/amd64
           push: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}

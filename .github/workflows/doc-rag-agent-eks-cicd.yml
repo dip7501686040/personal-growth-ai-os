@@ -1,13 +1,13 @@
-name: doc-rag-agent-eks-cicd
+name: content-marketing-agent-eks-cicd
 
 on:
   push:
     branches: [main]
     paths:
-      - "services/doc-rag-agent/src/core/**"
-      - "services/doc-rag-agent/aws/**"
-      - "services/doc-rag-agent/Dockerfile.aws"
-      - ".github/workflows/doc-rag-agent-eks-cicd.yml"
+      - "services/content-marketing-agent/src/core/**"
+      - "services/content-marketing-agent/aws/**"
+      - "services/content-marketing-agent/Dockerfile.aws"
+      - ".github/workflows/content-marketing-agent-eks-cicd.yml"
   workflow_dispatch:
 
 permissions:
@@ -15,13 +15,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: doc-rag-agent-eks-cicd
+  group: content-marketing-agent-eks-cicd
   cancel-in-progress: false
 
 env:
   AWS_REGION: ap-south-1
   CLUSTER: tf-pgai-eks
-  ECR_REPO: doc-rag-agent
+  ECR_REPO: content-marketing-agent
 
 jobs:
   deploy:
@@ -43,8 +43,8 @@ jobs:
       - name: Build and push image to ECR
         uses: docker/build-push-action@v7
         with:
-          context: services/doc-rag-agent
-          file: services/doc-rag-agent/Dockerfile.aws
+          context: services/content-marketing-agent
+          file: services/content-marketing-agent/Dockerfile.aws
           platforms: linux/amd64
           provenance: false
           sbom: false
@@ -75,5 +75,5 @@ jobs:
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ github.sha }}
         run: |
-          kubectl set image deployment/doc-rag-agent app="$IMAGE"
-          kubectl rollout status deployment/doc-rag-agent --timeout=300s
+          kubectl set image deployment/content-marketing-agent app="$IMAGE"
+          kubectl rollout status deployment/content-marketing-agent --timeout=300s

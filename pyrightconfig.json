@@ -1,17 +1,17 @@
 {
-  "venvPath": "services/doc-rag-agent",
+  "venvPath": "services/content-marketing-agent",
   "venv": ".venv",
   "pythonVersion": "3.12",
-  "include": ["services/doc-rag-agent/src", "services/doc-rag-agent/aws"],
+  "include": ["services/content-marketing-agent/src", "services/content-marketing-agent/aws"],
   "exclude": ["**/.venv", "**/node_modules", "**/python_modules", "**/__pycache__"],
   "executionEnvironments": [
     {
-      "root": "services/doc-rag-agent/aws",
+      "root": "services/content-marketing-agent/aws",
       "extraPaths": [
-        "services/doc-rag-agent/src",
-        "services/doc-rag-agent/aws/.venv/lib/python3.12/site-packages"
+        "services/content-marketing-agent/src",
+        "services/content-marketing-agent/aws/.venv/lib/python3.12/site-packages"
       ]
     },
-    { "root": "services/doc-rag-agent/src" }
+    { "root": "services/content-marketing-agent/src" }
   ]
 }

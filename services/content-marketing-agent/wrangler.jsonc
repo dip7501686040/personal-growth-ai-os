@@ -4,7 +4,7 @@
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "doc-rag-agent",
+	"name": "content-marketing-agent",
 	"main": "src/main.py",
 	"compatibility_date": "2026-12-10",
 	"compatibility_flags": [
@@ -14,7 +14,7 @@
 		"enabled": true
 	},
 	"d1_databases": [
-		{"binding": "DB", "database_name": "doc-rag-agent-db", "database_id": "c47fa1f6-51ac-4cfb-a5a3-8accbbeaf65e"}
+		{"binding": "DB", "database_name": "content-marketing-agent-db", "database_id": "c47fa1f6-51ac-4cfb-a5a3-8accbbeaf65e"}
 	]
 	/**
 	 * Smart Placement

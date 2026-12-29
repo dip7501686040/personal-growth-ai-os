@@ -1,18 +1,18 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: doc-rag-agent
+  name: content-marketing-agent
   labels:
-    app: doc-rag-agent
+    app: content-marketing-agent
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: doc-rag-agent
+      app: content-marketing-agent
   template:
     metadata:
       labels:
-        app: doc-rag-agent
+        app: content-marketing-agent
     spec:
       containers:
         - name: app
@@ -41,11 +41,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: doc-rag-agent
+  name: content-marketing-agent
 spec:
   type: ClusterIP
   selector:
-    app: doc-rag-agent
+    app: content-marketing-agent
   ports:
     - port: 80
       targetPort: 8000

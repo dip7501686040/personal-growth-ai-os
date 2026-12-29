@@ -1,9 +1,9 @@
-name: doc-rag-agent
+name: content-marketing-agent
 
 services:
   postgres:
     image: postgres:17
-    container_name: doc-rag-agent-pg
+    container_name: content-marketing-agent-pg
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -20,7 +20,7 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4
-    container_name: doc-rag-agent-pgadmin
+    container_name: content-marketing-agent-pgadmin
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@doc.org
       PGADMIN_DEFAULT_PASSWORD: admin

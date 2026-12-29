@@ -1,5 +1,5 @@
 resource "aws_ecr_repository" "app" {
-  name                 = "doc-rag-agent"
+  name                 = "content-marketing-agent"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = true
 }
