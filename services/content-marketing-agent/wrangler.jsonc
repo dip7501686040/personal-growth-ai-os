@@ -14,7 +14,18 @@
 		"enabled": true
 	},
 	"d1_databases": [
-		{"binding": "DB", "database_name": "content-marketing-agent-db", "database_id": "c47fa1f6-51ac-4cfb-a5a3-8accbbeaf65e"}
+		{
+			"binding": "DB",
+			"database_name": "content-marketing-agent-db",
+			"database_id": "c47fa1f6-51ac-4cfb-a5a3-8accbbeaf65e",
+			"remote": true
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "562c7905cb554f94af9cf0e7bc8e6e74"
+		}
 	]
 	/**
 	 * Smart Placement

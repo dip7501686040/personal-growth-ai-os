@@ -9,6 +9,7 @@ from core.api import create_app
 from core.graph import build_graph
 from cf.json_serde import JsonSerde
 from cf.gemini import ChatGeminiREST
+import asyncpg
 
 async def get_graph():
     saver = WorkerCloudflareD1Saver(env.DB, serde=JsonSerde())
@@ -18,6 +19,18 @@ async def get_graph():
 async def get_model():
     return ChatGeminiREST(model=str(env.GEMINI_MODEL))
 
-app = create_app(get_graph, get_model)
+def get_public_jwk():
+    return getattr(env, "PUBLIC_JWK", None)
+
+app = create_app(get_graph, get_model, get_public_jwk)
+
+@app.get("/cfdbcheck", dependencies=app.state.protected)
+async def cfDBCheck():
+    hd = env.HYPERDRIVE
+    conn = await asyncpg.connect(host=hd.host, port=hd.port, user=hd.user, password=hd.password, database=hd.database, ssl=False)
+    try:
+        return {"db": await conn.fetchval("select version()")}
+    finally:
+        await conn.close()
 
 Default = asgi.entrypoint(app)

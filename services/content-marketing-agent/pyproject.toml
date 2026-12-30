@@ -5,9 +5,12 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "asyncpg",
+    "cryptography",
     "fastapi>=0.168.1",
     "langgraph>=1.3.5",
     "langgraph-checkpoint-cloudflare-d1[worker]>=0.1.7",
+    "pyjwt",
 ]
 
 [dependency-groups]
