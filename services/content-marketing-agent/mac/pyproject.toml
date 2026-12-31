@@ -1,0 +1,11 @@
+[project]
+name = "mac"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "kokoro-onnx>=0.7.0",
+    "langchain-ollama>=1.2.0",
+    "langgraph>=1.3.6",
+    "pillow>=13.0.0",
+    "soundfile>=0.14.0",
+]

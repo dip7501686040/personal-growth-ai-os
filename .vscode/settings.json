@@ -1,5 +1,5 @@
 {
   "python.defaultInterpreterPath": "${workspaceFolder}/services/content-marketing-agent/.venv/bin/python",
   "python.analysis.autoImportCompletions": true,
-  "chat.disableAIFeatures": true
+  "chat.disableAIFeatures": false
 }

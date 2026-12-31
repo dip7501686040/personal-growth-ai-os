@@ -2,9 +2,16 @@
   "venvPath": "services/content-marketing-agent",
   "venv": ".venv",
   "pythonVersion": "3.12",
-  "include": ["services/content-marketing-agent/src", "services/content-marketing-agent/aws"],
+  "include": ["services/content-marketing-agent/src", "services/content-marketing-agent/aws", "services/content-marketing-agent/mac"],
   "exclude": ["**/.venv", "**/node_modules", "**/python_modules", "**/__pycache__"],
   "executionEnvironments": [
+    {
+      "root": "services/content-marketing-agent/mac",
+      "extraPaths": [
+        "services/content-marketing-agent/src",
+        "services/content-marketing-agent/mac/.venv/lib/python3.12/site-packages"
+      ]
+    },
     {
       "root": "services/content-marketing-agent/aws",
       "extraPaths": [
